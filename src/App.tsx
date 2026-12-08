@@ -82,6 +82,14 @@ type CatalogProject = {
   subCategoryLongDescription?: string;
   milestones: Milestone[];
 };
+type MemberProjectContent = {
+  milestones: Milestone[];
+  problem_content: StoryBlock[];
+  solution_content: StoryBlock[];
+  competition_content: StoryBlock[];
+  market_content: StoryBlock[];
+  business_model_content: StoryBlock[];
+};
 const projects: CatalogProject[] = [];
 const projectPitchSections = ["Timeline", "Problem", "Solution", "Competition", "Market", "Traction", "Team", "Business Model", "Invest"] as const;
 const adminProjectPitchSections = [...projectPitchSections, "Access"] as const;
@@ -1048,9 +1056,37 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
   const [activeSection, setActiveSection] = useState("Timeline");
   const [requesting, setRequesting] = useState(false);
   const [requestMessage, setRequestMessage] = useState("");
+  const [projectContent, setProjectContent] = useState<MemberProjectContent | null>(null);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [contentMessage, setContentMessage] = useState("");
   const membershipStatus = project.membershipStatus || "";
   const hasAccess = activeProjectAccess.has(membershipStatus);
   const requestPending = pendingProjectAccess.has(membershipStatus);
+  useEffect(() => {
+    if (!hasAccess || !project.id) {
+      setProjectContent(null);
+      setContentMessage("");
+      return;
+    }
+    const controller = new AbortController();
+    setContentLoading(true);
+    setContentMessage("");
+    void fetch(`/api/projects/${project.id}`, { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not load this project.");
+        return data.project as MemberProjectContent;
+      })
+      .then((content) => setProjectContent(content))
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setContentMessage(error instanceof Error ? error.message : "Could not load this project.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setContentLoading(false);
+      });
+    return () => controller.abort();
+  }, [hasAccess, project.id]);
   const requestAccess = async () => {
     if (!project.id || requesting || hasAccess || requestPending) return;
     try {
@@ -1069,7 +1105,15 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
       setRequesting(false);
     }
   };
-  const milestones = [...project.milestones].sort((a, b) => a.date.localeCompare(b.date));
+  const milestones = [...(projectContent?.milestones || project.milestones)].sort((a, b) => a.date.localeCompare(b.date));
+  const storyContent: Partial<Record<(typeof projectPitchSections)[number], StoryBlock[]>> = {
+    Problem: projectContent?.problem_content,
+    Solution: projectContent?.solution_content,
+    Competition: projectContent?.competition_content,
+    Market: projectContent?.market_content,
+    "Business Model": projectContent?.business_model_content,
+  };
+  const activeStory = storyContent[activeSection as (typeof projectPitchSections)[number]];
   const cover = (
     <div className={`project-cover project-cover-${project.tone}`}>
       {project.imageUrl ? (
@@ -1106,7 +1150,11 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
         </div>
       </section>
       <section className="member-project-preview-body" aria-live="polite">
-        {activeSection === "Timeline" ? (
+        {contentLoading && hasAccess ? (
+          <p className="member-pitch-subtitle">Loading project content…</p>
+        ) : contentMessage ? (
+          <p className="member-pitch-subtitle member-project-content-error">{contentMessage}</p>
+        ) : activeSection === "Timeline" ? (
           <div className="member-readonly-timeline">
             {milestones.length ? (
               <div className="control-panel-timeline-scroll">
@@ -1131,6 +1179,8 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
               <div className="member-project-preview-empty">No timeline has been published for this project.</div>
             )}
           </div>
+        ) : hasAccess && activeStory ? (
+          <ProjectStoryReadOnly section={activeSection} blocks={activeStory} />
         ) : (
           <p className="member-pitch-subtitle">{memberPitchSubtitles[activeSection]}</p>
         )}
@@ -2638,6 +2688,46 @@ type StoryBlock = {
   caption?: string;
   alt?: string;
 };
+
+function ProjectStoryReadOnly({ section, blocks }: { section: string; blocks: StoryBlock[] }) {
+  const visibleBlocks = blocks.filter((block) => block.type === "image" ? Boolean(block.imageUrl) : Boolean(block.text?.trim()));
+  const rows = visibleBlocks.reduce<StoryBlock[][]>((result, block) => {
+    const rowKey = block.rowId || block.id;
+    const current = result[result.length - 1];
+    if (current && (current[0].rowId || current[0].id) === rowKey) current.push(block);
+    else result.push([block]);
+    return result;
+  }, []);
+  if (!rows.length) return <p className="member-pitch-subtitle">No {section.toLowerCase()} content has been published for this project.</p>;
+  return (
+    <div className="member-project-story">
+      {rows.map((row) => (
+        <div className={`member-project-story-row${row.length === 1 ? " member-project-story-row-single" : ""}`} key={row[0].rowId || row[0].id}>
+          {row.map((block) => (
+            <article className={`member-project-story-block member-project-story-block-${block.type}`} key={block.id}>
+              {block.type === "heading" ? (
+                <h2>{block.text}</h2>
+              ) : block.type === "paragraph" ? (
+                <p>{block.text}</p>
+              ) : block.type === "quote" ? (
+                <blockquote>{block.text}</blockquote>
+              ) : block.type === "list" ? (
+                <ul>{(block.text || "").split("\n").filter(Boolean).map((item, index) => <li key={`${block.id}-${index}`}>{item}</li>)}</ul>
+              ) : block.type === "statistic" ? (
+                <strong>{block.text}</strong>
+              ) : (
+                <figure>
+                  <img src={block.imageUrl} alt={block.alt || ""} />
+                  {block.caption ? <figcaption>{block.caption}</figcaption> : null}
+                </figure>
+              )}
+            </article>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 type AdminProject = {
   id: string;
   name: string;
