@@ -545,10 +545,11 @@ function Dashboard() {
   const availableProjects = projects.filter((project) => project.status === "Request access");
   return (
     <>
-      <PageHead title="Dashboard" intro="" />
-      <div className="dashboard-page-header">
-        <span>Overview</span>
-      </div>
+      <PageHead
+        title="Dashboard"
+        intro=""
+        bar={<div className="dashboard-page-header"><span>Overview</span></div>}
+      />
       <div className="info-banner dashboard-notice">
         <LayoutDashboard />
         <span>
@@ -972,13 +973,18 @@ function PulsePage({ onCreatePost }: { onCreatePost: () => void }) {
   const [leadPost, ...latestPosts] = pulsePosts;
   return (
     <>
-      <PageHead title="Today’s Pulse" intro="" />
-      <div className="pulse-edition-bar">
-        <time dateTime={`${editionYear}-${editionMonthNumber}-${editionDay}`}>
-          {editionYear} Edition: {editionMonth} {editionDay}
-        </time>
-        <span>OSai News Network</span>
-      </div>
+      <PageHead
+        title="Today’s Pulse"
+        intro=""
+        bar={(
+          <div className="pulse-edition-bar">
+            <time dateTime={`${editionYear}-${editionMonthNumber}-${editionDay}`}>
+              {editionYear} Edition: {editionMonth} {editionDay}
+            </time>
+            <span>OSai News Network</span>
+          </div>
+        )}
+      />
       <div className="pulse-toolbar">
         <p>Sample content for layout review</p>
         <button className="pulse-create-post" type="button" onClick={onCreatePost}>Create Post</button>
@@ -4932,30 +4938,29 @@ const structuredPageContext: Record<string, { header: string; icon: ReactNode; n
     noticeCopy: "Access, agreement, and project activity that needs your attention appears below.",
   },
 };
-function PageContext({ header, icon, noticeTitle, noticeCopy }: { header: string; icon: ReactNode; noticeTitle: string; noticeCopy: string }) {
+function PageContext({ icon, noticeTitle, noticeCopy }: { header: string; icon: ReactNode; noticeTitle: string; noticeCopy: string }) {
   return (
-    <>
-      <div className="structured-page-header">
-        <span>{header}</span>
-      </div>
-      <div className="info-banner structured-page-notice">
-        {icon}
-        <span>
-          <strong>{noticeTitle}</strong>
-          <small>{noticeCopy}</small>
-        </span>
-      </div>
-    </>
+    <div className="info-banner structured-page-notice">
+      {icon}
+      <span>
+        <strong>{noticeTitle}</strong>
+        <small>{noticeCopy}</small>
+      </span>
+    </div>
   );
 }
-function PageHead({ title, intro }: { title: string; intro: string }) {
+function PageHead({ title, intro, bar }: { title: string; intro: string; bar?: ReactNode }) {
   const context = structuredPageContext[title];
   return (
     <>
-      <header className="member-page-head">
-        <h1>{title}</h1>
-        {intro && !context && <p>{intro}</p>}
-      </header>
+      <div className="member-page-freeze">
+        <header className="member-page-head">
+          <h1>{title}</h1>
+          {intro && !context && <p>{intro}</p>}
+        </header>
+        {bar}
+        {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
+      </div>
       {context && <PageContext {...context} />}
     </>
   );
