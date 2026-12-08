@@ -611,6 +611,27 @@ body.modal-open { overflow:hidden; }
   .detail-body,.contact-body{padding-top:56px;padding-bottom:56px}.detail-body{grid-template-columns:1fr}.detail-body ul{min-width:0}
 }
 
+.donut-wrap li i.slate{background:#dce4e8}
+.dashboard-progress-visual{display:grid;gap:18px;margin-top:70px}
+.dashboard-progress-visual>i{height:22px;display:block;background:#e4eaed}
+.dashboard-progress-visual>i>em{height:100%;display:block;background:#159da5}
+.dashboard-progress-visual>div{display:flex;justify-content:space-between;color:#5c7080;font-size:11px}
+.dashboard-chart-empty{display:grid;place-items:center;color:#7a8994}
+.dashboard-chart-empty p,.dashboard-empty-row,.dashboard-data-message{margin:0;color:#6b7d89;font:500 13px/1.6 Manrope,sans-serif}
+.dashboard-data-message{margin:0 0 24px}
+.dashboard-data-message.error{color:#a33131}
+.snapshot-grid>.dashboard-empty-row{grid-column:1/-1;padding:18px 0}
+.invitation-module>.dashboard-empty-row{padding:4px 0}
+.project-analytics-editor{display:grid;gap:28px;max-width:1050px;padding:10px}
+.project-analytics-editor header h2{margin:0;color:#0c1b2a;font-size:28px}
+.project-analytics-editor header p{margin:8px 0 0;color:#607084}
+.project-analytics-editor>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.project-analytics-editor label{display:grid;gap:8px;color:#53697d;font-size:12px;font-weight:800}
+.project-analytics-editor input,.project-analytics-editor label>strong{min-height:48px;box-sizing:border-box;padding:13px 14px;border:1px solid #ccd7dd;background:#fff;color:#0c1b2a;font:600 15px Manrope,sans-serif}
+.project-analytics-editor label>small{font-weight:500}
+.project-analytics-editor>button{width:max-content;padding:13px 18px;border:0;background:#0b7c85;color:#fff;font:800 12px Manrope,sans-serif;cursor:pointer}
+@media(max-width:780px){.project-analytics-editor>div{grid-template-columns:1fr}}
+
 /* Profile identity and server-derived clearance. */
 .avatar-editor{gap:18px}
 .profile-portrait{position:relative;width:92px;height:116px;display:block;flex:none;overflow:hidden;border-radius:16px;background:var(--navy);box-shadow:0 10px 26px rgba(5,35,43,.18);cursor:pointer}

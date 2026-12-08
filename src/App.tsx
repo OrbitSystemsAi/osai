@@ -520,28 +520,43 @@ function SectionHead({ title, action, to }: { title: string; action?: string; to
   );
 }
 
-const urgentDashboardItems: Array<{
-  title: string;
-  detail: string;
-  href: string;
-}> = [];
-const pendingDashboardItems: Array<{
-  title: string;
-  detail: string;
-  href: string;
-}> = [];
+type DashboardProject = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  image_url: string;
+  user_goal: number;
+  user_actual: number;
+  cost_budget: number;
+  cost_actual: number;
+  adoption_rate: number;
+  forecast_penetration: number;
+  milestones: Milestone[];
+  tasks: Array<{ name: string; dueDate: string; status: "to_do" | "in_progress" | "completed" }>;
+  membership_status?: string;
+};
+type DashboardProjectPreview = Pick<DashboardProject, "id" | "slug" | "name" | "description" | "image_url" | "membership_status">;
+type DashboardData = {
+  currentProjects: DashboardProject[];
+  availableProjects: DashboardProjectPreview[];
+  pendingProjects: DashboardProjectPreview[];
+  generatedAt: string;
+};
+const emptyDashboardData: DashboardData = { currentProjects: [], availableProjects: [], pendingProjects: [], generatedAt: "" };
 
-function ProjectSnapshot({ project, available = false }: { project: CatalogProject; available?: boolean }) {
+function ProjectSnapshot({ project, available = false }: { project: DashboardProjectPreview; available?: boolean }) {
+  const initials = project.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "OS";
   return (
-    <a className="snapshot-tile" href="/member/projects">
-      <span className={`snapshot-mark ${project.tone}`}>{project.initials}</span>
+    <a className="snapshot-tile" href={`/member/projects/${project.slug}`}>
+      <span className="snapshot-mark teal">{initials}</span>
       <span className="snapshot-copy">
         <small>{available ? "Available to you" : "Current project"}</small>
         <strong>{project.name}</strong>
         <span>{project.description}</span>
       </span>
       <span className="snapshot-foot">
-        <Status tone={project.tone}>{project.status}</Status>
+        <Status tone="teal">{available ? "Preview" : "Full access"}</Status>
         <ChevronRight />
       </span>
     </a>
@@ -549,8 +564,44 @@ function ProjectSnapshot({ project, available = false }: { project: CatalogProje
 }
 
 function Dashboard() {
-  const currentProjects = projects.filter((project) => project.status !== "Request access");
-  const availableProjects = projects.filter((project) => project.status === "Request access");
+  const [data, setData] = useState<DashboardData>(emptyDashboardData);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/dashboard", { signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Could not load dashboard data.");
+        return result as DashboardData;
+      })
+      .then(setData)
+      .catch((caught) => {
+        if (caught instanceof DOMException && caught.name === "AbortError") return;
+        setError(caught instanceof Error ? caught.message : "Could not load dashboard data.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, []);
+  const currentProjects = data.currentProjects;
+  const availableProjects = data.availableProjects;
+  const totalBudget = currentProjects.reduce((total, project) => total + project.cost_budget, 0);
+  const totalActual = currentProjects.reduce((total, project) => total + project.cost_actual, 0);
+  const budgetProgress = totalBudget > 0 ? Math.min(100, (totalActual / totalBudget) * 100) : 0;
+  const milestoneCounts = currentProjects.flatMap((project) => project.milestones || []).reduce(
+    (counts, milestone) => ({ ...counts, [milestone.status]: counts[milestone.status] + 1 }),
+    { planned: 0, in_progress: 0, completed: 0 },
+  );
+  const milestoneTotal = milestoneCounts.planned + milestoneCounts.in_progress + milestoneCounts.completed;
+  const completedShare = milestoneTotal ? (milestoneCounts.completed / milestoneTotal) * 100 : 0;
+  const inProgressShare = milestoneTotal ? (milestoneCounts.in_progress / milestoneTotal) * 100 : 0;
+  const milestoneGradient = milestoneTotal ? `conic-gradient(#159da5 0 ${completedShare}%, #3979a5 ${completedShare}% ${completedShare + inProgressShare}%, #dce4e8 ${completedShare + inProgressShare}% 100%)` : "#eef2f4";
+  const adoptionProjects = currentProjects.filter((project) => project.adoption_rate > 0);
+  const goalProjects = currentProjects.filter((project) => project.user_goal > 0);
+  const urgentItems = currentProjects.flatMap((project) => (project.tasks || [])
+    .filter((task) => task.status !== "completed" && task.dueDate && new Date(`${task.dueDate}T23:59:59`).getTime() < Date.now())
+    .map((task) => ({ title: task.name, detail: `${project.name} · Due ${new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(`${task.dueDate}T12:00:00`))}`, href: `/member/projects/${project.slug}` })));
+  const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
   return (
     <>
       <PageHead
@@ -565,129 +616,75 @@ function Dashboard() {
           <small>Your project, invitation, and activity information is organized below.</small>
         </span>
       </div>
+      {error ? <p className="dashboard-data-message error" role="alert">{error}</p> : null}
+      {loading ? <p className="dashboard-data-message" role="status">Loading your project data…</p> : null}
       <div className="modular-dashboard">
-        <section className="dashboard-module analytics-module" aria-label="Financial forecasts">
+        <section className="dashboard-module analytics-module" aria-label="Project analytics">
           <div className="analytics-grid">
             <article className="analytic analytic-line">
               <header>
-                <h2>Projected portfolio value</h2>
-                <strong>$1.24M</strong>
-                <span>+18.6% forecast</span>
+                <h2>Cost vs budget</h2>
+                <strong>{totalBudget > 0 ? money(totalActual) : "Not entered"}</strong>
+                <span>{totalBudget > 0 ? `${money(totalBudget)} budget` : "Add in project Analytics"}</span>
               </header>
-              <svg viewBox="0 0 340 132" role="img" aria-label="Projected portfolio value rises from 760 thousand dollars to 1.24 million dollars over five quarters">
-                <g className="chart-grid">
-                  <path d="M12 18H328M12 64H328M12 110H328" />
-                </g>
-                <path className="area-fill" d="M12 104L75 90L138 96L201 62L264 50L328 22V120H12Z" />
-                <path className="line-stroke" d="M12 104L75 90L138 96L201 62L264 50L328 22" />
-                <g className="line-dots">
-                  <circle cx="12" cy="104" r="3" />
-                  <circle cx="75" cy="90" r="3" />
-                  <circle cx="138" cy="96" r="3" />
-                  <circle cx="201" cy="62" r="3" />
-                  <circle cx="264" cy="50" r="3" />
-                  <circle cx="328" cy="22" r="4" />
-                </g>
-              </svg>
-              <div className="chart-axis" aria-hidden="true">
-                <span>Q3</span>
-                <span>Q4</span>
-                <span>Q1</span>
-                <span>Q2</span>
-                <span>Q3</span>
-                <span>Q4</span>
+              <div className="dashboard-progress-visual" role="img" aria-label={totalBudget > 0 ? `${money(totalActual)} spent of ${money(totalBudget)} budget` : "Cost and budget have not been entered"}>
+                <i><em style={{ width: `${budgetProgress}%` }} /></i>
+                <div><span>Actual</span><b>{totalBudget > 0 ? `${Math.round(budgetProgress)}%` : "—"}</b></div>
               </div>
             </article>
 
             <article className="analytic analytic-bars">
               <header>
-                <h2>Expected ROI by project</h2>
-                <strong>24.8%</strong>
-                <span>Blended forecast</span>
+                <h2>Adoption by project</h2>
+                <strong>{adoptionProjects.length ? `${Math.round(adoptionProjects.reduce((sum, project) => sum + project.adoption_rate, 0) / adoptionProjects.length)}%` : "Not entered"}</strong>
+                <span>{adoptionProjects.length ? "Average entered rate" : "Add in project Analytics"}</span>
               </header>
-              <div className="vertical-bars" role="img" aria-label="Expected return on investment: APD 31 percent, Career Pivot 24 percent, Social Encounter 15 percent">
-                <span>
-                  <i style={{ height: "88%" }} />
-                  <small>APD</small>
-                  <b>31%</b>
-                </span>
-                <span>
-                  <i style={{ height: "68%" }} />
-                  <small>CP</small>
-                  <b>24%</b>
-                </span>
-                <span>
-                  <i style={{ height: "43%" }} />
-                  <small>SE</small>
-                  <b>15%</b>
-                </span>
+              <div className={`vertical-bars${adoptionProjects.length ? "" : " dashboard-chart-empty"}`} role="img" aria-label={adoptionProjects.length ? adoptionProjects.map((project) => `${project.name}: ${project.adoption_rate}%`).join(", ") : "No adoption rates entered"}>
+                {adoptionProjects.slice(0, 5).map((project) => <span key={project.id}><i style={{ height: `${Math.max(4, project.adoption_rate)}%` }} /><small>{project.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 3).toUpperCase()}</small><b>{project.adoption_rate}%</b></span>)}
+                {!adoptionProjects.length ? <p>No adoption data</p> : null}
               </div>
             </article>
 
             <article className="analytic analytic-donut">
               <header>
-                <h2>My projects</h2>
-                <strong>{currentProjects.length}</strong>
-                <span>Active forecasts</span>
+                <h2>Milestone status</h2>
+                <strong>{milestoneTotal || "Not entered"}</strong>
+                <span>{milestoneTotal ? "Across current projects" : "Add project milestones"}</span>
               </header>
               <div className="donut-wrap">
-                <div className="donut-chart" role="img" aria-label="Active project forecast mix: 63 percent Advanced Predictive Data and 37 percent Career Pivot">
+                <div className="donut-chart" style={{ background: milestoneGradient }} role="img" aria-label={milestoneTotal ? `${milestoneCounts.completed} completed, ${milestoneCounts.in_progress} in progress, ${milestoneCounts.planned} planned milestones` : "No milestones entered"}>
                   <span>
-                    <strong>{currentProjects.length}</strong>
-                    <small>Projects</small>
+                    <strong>{milestoneTotal}</strong>
+                    <small>Milestones</small>
                   </span>
                 </div>
                 <ul>
-                  <li>
-                    <i className="teal" />
-                    APD <b>63%</b>
-                  </li>
-                  <li>
-                    <i className="blue" />
-                    Career Pivot <b>37%</b>
-                  </li>
+                  <li><i className="teal" />Completed <b>{milestoneCounts.completed}</b></li>
+                  <li><i className="blue" />In progress <b>{milestoneCounts.in_progress}</b></li>
+                  <li><i className="slate" />Planned <b>{milestoneCounts.planned}</b></li>
                 </ul>
               </div>
             </article>
 
             <article className="analytic analytic-allocation">
               <header>
-                <h2>12-month capital forecast</h2>
-                <strong>$420K</strong>
-                <span>Planned allocation</span>
+                <h2>User-goal progress</h2>
+                <strong>{goalProjects.length ? `${goalProjects.reduce((sum, project) => sum + project.user_actual, 0)} / ${goalProjects.reduce((sum, project) => sum + project.user_goal, 0)}` : "Not entered"}</strong>
+                <span>{goalProjects.length ? "Approved users vs goals" : "Add a user goal"}</span>
               </header>
-              <div className="allocation-list">
-                <span>
-                  <small>Product development</small>
-                  <b>$189K</b>
-                  <i>
-                    <em style={{ width: "45%" }} />
-                  </i>
-                </span>
-                <span>
-                  <small>Go-to-market</small>
-                  <b>$126K</b>
-                  <i>
-                    <em style={{ width: "30%" }} />
-                  </i>
-                </span>
-                <span>
-                  <small>Operations</small>
-                  <b>$105K</b>
-                  <i>
-                    <em style={{ width: "25%" }} />
-                  </i>
-                </span>
+              <div className={`allocation-list${goalProjects.length ? "" : " dashboard-chart-empty"}`}>
+                {goalProjects.slice(0, 6).map((project) => <span key={project.id}><small>{project.name}</small><b>{project.user_actual} / {project.user_goal}</b><i><em style={{ width: `${Math.min(100, (project.user_actual / project.user_goal) * 100)}%` }} /></i></span>)}
+                {!goalProjects.length ? <p>No user goals entered</p> : null}
               </div>
             </article>
           </div>
-          <p className="forecast-note">Illustrative forecasts for planning purposes; not verified performance or an investment offer.</p>
+          <p className="forecast-note">Values are limited to projects you can access and reflect the latest administrator-entered or membership-derived data.</p>
         </section>
 
-        {urgentDashboardItems.length > 0 && (
+        {urgentItems.length > 0 && (
           <section className="dashboard-module action-module urgent-module">
             <SectionHead title="Urgent" />
-            {urgentDashboardItems.map((item) => (
+            {urgentItems.map((item) => (
               <a href={item.href} key={item.title}>
                 <span>
                   <strong>{item.title}</strong>
@@ -709,20 +706,10 @@ function Dashboard() {
               <p>Opportunities waiting for your response.</p>
             </div>
           </div>
-          <a className="invitation-row" href="/member/beta-programs">
-            <span className="round-icon orange">
-              <FlaskConical />
-            </span>
-            <span>
-              <strong>Career Pivot research preview</strong>
-              <small>Help test a guided career clarity experience.</small>
-              <em>Expires Aug 11</em>
-            </span>
-            <button>View invitation</button>
-          </a>
+          <p className="dashboard-empty-row">No active invitations.</p>
         </section>
 
-        {pendingDashboardItems.length > 0 && (
+        {data.pendingProjects.length > 0 && (
           <section className="dashboard-module action-module pending-module">
             <div className="module-heading compact">
               <span className="module-icon blue">
@@ -733,11 +720,11 @@ function Dashboard() {
                 <p>Items currently awaiting completion or approval.</p>
               </div>
             </div>
-            {pendingDashboardItems.map((item) => (
-              <a href={item.href} key={item.title}>
+            {data.pendingProjects.map((project) => (
+              <a href={`/member/projects/${project.slug}`} key={project.id}>
                 <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.detail}</small>
+                  <strong>{project.name}</strong>
+                  <small>Project access is awaiting completion or approval.</small>
                 </span>
                 <ChevronRight />
               </a>
@@ -749,16 +736,18 @@ function Dashboard() {
           <SectionHead title="Current Projects" action="View all projects" to="/member/projects" />
           <div className="snapshot-grid">
             {currentProjects.map((project) => (
-              <ProjectSnapshot project={project} key={project.name} />
+              <ProjectSnapshot project={project} key={project.id} />
             ))}
+            {!currentProjects.length && !loading ? <p className="dashboard-empty-row">No current projects.</p> : null}
           </div>
         </section>
         <section className="dashboard-module projects-module">
           <SectionHead title="Available Projects" action="Explore projects" to="/member/projects" />
           <div className="snapshot-grid">
             {availableProjects.map((project) => (
-              <ProjectSnapshot project={project} available key={project.name} />
+              <ProjectSnapshot project={project} available key={project.id} />
             ))}
+            {!availableProjects.length && !loading ? <p className="dashboard-empty-row">No additional projects are currently available.</p> : null}
           </div>
         </section>
       </div>
@@ -4215,6 +4204,32 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
     setProject(next);
     onProjectSaved?.(next);
   };
+  const saveAnalytics = async () => {
+    try {
+      setMessage("Saving…");
+      await adminRequest(`/api/admin/projects/${projectId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          dashboard: {
+            imageUrl: draft.image_url,
+            userGoal: draft.user_goal,
+            costBudget: draft.cost_budget,
+            costActual: draft.cost_actual,
+            adoptionRate: draft.adoption_rate,
+            forecastPenetration: draft.forecast_penetration,
+            milestones: draft.milestones,
+            tasks: draft.tasks,
+            ...storyContentPayload(draft),
+          },
+        }),
+      });
+      setProject(draft);
+      onProjectSaved?.(draft);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save project analytics.");
+    }
+  };
   const saveClassification = async (field: "industry" | "category" | "sub_category") => {
     const next = { ...draft, [field]: draft[field].trim().slice(0, 80) };
     try {
@@ -4585,6 +4600,19 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                   ))}
                 </div>
               </div>
+            ) : pitchSection === "Traction" ? (
+              <form className="project-analytics-editor" onSubmit={(event) => { event.preventDefault(); void saveAnalytics(); }}>
+                <header><h2>Dashboard Analytics</h2><p>These verified values appear only on dashboards for members with approved project access.</p></header>
+                <div>
+                  <label>Approved users<strong>{draft.user_actual}</strong><small>Derived from active project memberships</small></label>
+                  <label>User goal<input type="number" min="0" step="1" value={draft.user_goal} onChange={(event) => setDraft({ ...draft, user_goal: Math.max(0, Number(event.target.value)) })} /></label>
+                  <label>Cost budget<input type="number" min="0" step="0.01" value={draft.cost_budget} onChange={(event) => setDraft({ ...draft, cost_budget: Math.max(0, Number(event.target.value)) })} /></label>
+                  <label>Cost actual<input type="number" min="0" step="0.01" value={draft.cost_actual} onChange={(event) => setDraft({ ...draft, cost_actual: Math.max(0, Number(event.target.value)) })} /></label>
+                  <label>Adoption rate (%)<input type="number" min="0" max="100" step="0.01" value={draft.adoption_rate} onChange={(event) => setDraft({ ...draft, adoption_rate: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
+                  <label>Forecast penetration (%)<input type="number" min="0" max="100" step="0.01" value={draft.forecast_penetration} onChange={(event) => setDraft({ ...draft, forecast_penetration: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
+                </div>
+                <button type="submit">Save Analytics</button>
+              </form>
             ) : pitchSection === "Problem" ? (
               <ProjectStoryPageEditor section="Problem" blocks={draft.problem_content} onSave={(content) => saveStoryContent("problem_content", content)} />
             ) : pitchSection === "Solution" ? (
