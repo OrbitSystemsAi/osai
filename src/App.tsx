@@ -835,19 +835,21 @@ function UserPostingEditor({ onBack, contributorName }: { onBack: () => void; co
   };
   return (
     <section className="posting-editor" aria-label="User Posting Editor">
-      <header className="posting-editor-header">
-        <button type="button" onClick={onBack}><ArrowLeft /> Back to The Pulse</button>
-        <div>
-          <span>{status}</span>
-          <button type="button" onClick={() => void saveDraft()} disabled={busy || submissionStatus === "submitted"}>Save Draft</button>
-          <button type="submit" form="pulse-post-form" disabled={busy || submissionStatus === "submitted"}>{submissionStatus === "failed" ? "Retry ONN" : submissionStatus === "submitted" ? "Submitted" : "Submit to ONN"}</button>
+      <div className="member-page-freeze posting-editor-freeze">
+        <div className="posting-editor-title">
+          <h1>User Posting Editor</h1>
+          <p>Compose an OSai story, save it locally, and explicitly submit the validated version to ONN.</p>
         </div>
-      </header>
-      <div className="posting-editor-title">
-        <h1>User Posting Editor</h1>
-        <p>Compose an OSai story, save it locally, and explicitly submit the validated version to ONN.</p>
-        {error ? <p className="posting-editor-error" role="alert">{error}</p> : null}
+        <header className="posting-editor-header">
+          <button type="button" onClick={onBack}><ArrowLeft /> Back to The Pulse</button>
+          <div>
+            <span>{status}</span>
+            <button type="button" onClick={() => void saveDraft()} disabled={busy || submissionStatus === "submitted"}>Save Draft</button>
+            <button type="submit" form="pulse-post-form" disabled={busy || submissionStatus === "submitted"}>{submissionStatus === "failed" ? "Retry ONN" : submissionStatus === "submitted" ? "Submitted" : "Submit to ONN"}</button>
+          </div>
+        </header>
       </div>
+      {error ? <p className="posting-editor-error" role="alert">{error}</p> : null}
       <div className="posting-editor-layout">
         <form id="pulse-post-form" className="posting-editor-form" onSubmit={submitPost}>
           <label>
@@ -1842,23 +1844,22 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
   if (isAdmin && selectedIndustry)
     return (
       <>
-        <PageHead title="Project Directory" intro="" />
-        <div className="toolbar admin-project-toolbar industry-toolbar">
-          <div className="admin-directory-tabs" aria-label="Project directory views">
-            <button className="active" type="button" onClick={() => openAdminDirectory("industries")}>Industry</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" onClick={() => openAdminDirectory("categories")}>Category</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+        <PageHead title="Project Directory" intro="" bar={(
+          <div className="toolbar admin-project-toolbar industry-toolbar">
+            <div className="admin-directory-tabs" aria-label="Project directory views">
+              <button className="active" type="button" onClick={() => openAdminDirectory("industries")}>Industry</button>
+              <span aria-hidden="true">/</span>
+              <button type="button" onClick={() => openAdminDirectory("categories")}>Category</button>
+              <span aria-hidden="true">/</span>
+              <button type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button>
+              <span aria-hidden="true">/</span>
+              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+            </div>
+            <div className="admin-project-toolbar-actions">
+              <button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}><Plus /> Add Project</button>
+            </div>
           </div>
-          <div className="admin-project-toolbar-actions">
-            <button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}>
-              <Plus /> Add Project
-            </button>
-          </div>
-        </div>
+        )} />
         <IndustryDetail industry={selectedIndustry} projects={selectedIndustryProjects} isAdmin onSave={saveIndustryDetails} onOpenProject={openAdminProject} />
       </>
     );
@@ -1870,16 +1871,17 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
   if (isAdmin && selectedClassification)
     return (
       <>
-        <PageHead title="Project Directory" intro="" />
-        <div className="toolbar admin-project-toolbar industry-toolbar">
-          <div className="admin-directory-tabs" aria-label="Project directory views">
-            <button type="button" onClick={() => openAdminDirectory("industries")}>Industry</button><span aria-hidden="true">/</span>
-            <button className={selectedClassification.type === "category" ? "active" : ""} type="button" onClick={() => openAdminDirectory("categories")}>Category</button><span aria-hidden="true">/</span>
-            <button className={selectedClassification.type === "subcategory" ? "active" : ""} type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button><span aria-hidden="true">/</span>
-            <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+        <PageHead title="Project Directory" intro="" bar={(
+          <div className="toolbar admin-project-toolbar industry-toolbar">
+            <div className="admin-directory-tabs" aria-label="Project directory views">
+              <button type="button" onClick={() => openAdminDirectory("industries")}>Industry</button><span aria-hidden="true">/</span>
+              <button className={selectedClassification.type === "category" ? "active" : ""} type="button" onClick={() => openAdminDirectory("categories")}>Category</button><span aria-hidden="true">/</span>
+              <button className={selectedClassification.type === "subcategory" ? "active" : ""} type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button><span aria-hidden="true">/</span>
+              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+            </div>
+            <div className="admin-project-toolbar-actions"><button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}><Plus /> Add Project</button></div>
           </div>
-          <div className="admin-project-toolbar-actions"><button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}><Plus /> Add Project</button></div>
-        </div>
+        )} />
         <ClassificationDetail name={selectedClassification.name} type={selectedClassification.type} projects={selectedClassification.projects} isAdmin onSave={(currentName, update) => saveClassificationDetails(selectedClassification.type, currentName, update)} onOpenProject={openAdminProject} />
       </>
     );
@@ -1887,8 +1889,7 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
   if (isAdmin)
     return (
       <>
-        <PageHead title="Project Directory" intro="" />
-        <div className="toolbar admin-project-toolbar">
+        <PageHead title="Project Directory" intro="" bar={<div className="toolbar admin-project-toolbar">
           <div className="admin-directory-tabs" aria-label="Project directory views">
             <button className={adminDirectoryMode === "industries" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("industries")}>Industry</button>
             <span aria-hidden="true">/</span>
@@ -1907,7 +1908,7 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
               <input aria-label="Search projects" placeholder="Search projects" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
           </div>
-        </div>
+        </div>} />
         {adminDirectoryMode === "industries" ? (
           <div className="industry-directory" aria-label="Industries">
             {industryGroups.map(([industry, industryProjects], index) => {
@@ -2010,8 +2011,7 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
     );
   return (
     <>
-      <PageHead title="Project Directory" intro="" />
-      <div className={`toolbar${selectedIndustry ? " industry-toolbar" : ""}`}>
+      <PageHead title="Project Directory" intro="" bar={<div className={`toolbar${selectedIndustry ? " industry-toolbar" : ""}`}>
         <div className="filter-tabs">
           {["Industry", "Available", "Requested"].map((x) => (
             <button
@@ -2034,7 +2034,7 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
             </label>
           </div>
         )}
-      </div>
+      </div>} />
       {filter === "Industry" && !selectedIndustry ? (
         <div className="industry-directory" aria-label="Industries">
           {industryGroups.map(([industry, industryProjects], index) => {
@@ -2262,14 +2262,15 @@ function AgreementsPage({ isAdmin }: { isAdmin: boolean }) {
   };
   return (
     <>
-      <PageHead title="Legal Documents & Agreements" intro="" />
-      <div className="data-head legal-document-head">
-        <span>Document</span>
-        <span>Type</span>
-        <span>Effective Date</span>
-        <span>Status</span>
-        <span />
-      </div>
+      <PageHead title="Legal Documents & Agreements" intro="" bar={(
+        <div className="data-head legal-document-head">
+          <span>Document</span>
+          <span>Type</span>
+          <span>Effective Date</span>
+          <span>Status</span>
+          <span />
+        </div>
+      )} />
       <div className={`info-banner ${signed && !isDemo ? "" : "agreement-action-needed"}`}>
         <ShieldCheck />
         <span>
@@ -4960,6 +4961,7 @@ function PageHead({ title, intro, bar }: { title: string; intro: string; bar?: R
         </header>
         {bar}
         {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
+        {!bar && !context && <div className="member-page-divider" aria-hidden="true" />}
       </div>
       {context && <PageContext {...context} />}
     </>

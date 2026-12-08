@@ -445,7 +445,13 @@ body.modal-open { overflow:hidden; }
 }
 .member-page-freeze>.dashboard-page-header,
 .member-page-freeze>.structured-page-header,
-.member-page-freeze>.pulse-edition-bar { margin-bottom:0; }
+.member-page-freeze>.pulse-edition-bar,
+.member-page-freeze>.toolbar,
+.member-page-freeze>.legal-document-head { margin-bottom:0; }
+.member-page-divider { height:1px; background:#d4dde2; }
+.posting-editor-freeze>.posting-editor-title { padding-top:34px; }
+.posting-editor-freeze>.posting-editor-header { border-bottom:1px solid #d4dde2; }
+.posting-editor>.posting-editor-error { margin:16px 16px 0; }
 .admin-page-header {
   position:sticky;
   top:0;
@@ -502,6 +508,9 @@ body.modal-open { overflow:hidden; }
   .legal-document-head { display:none; }
   .legal-document-row { grid-template-columns:1fr auto; }
   .legal-document-row .legal-document-type,.legal-document-row .legal-effective-date { grid-column:1; }
+}
+@media(max-width:520px) {
+  .posting-editor-freeze>.posting-editor-title { padding-top:28px; }
 }
 @media(max-width:520px) { .split-feature { margin-left:0; margin-right:0; } }
 

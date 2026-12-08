@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.1
+Version: 1.2
 Last Updated: 2026-12-08
 
 ## Frame Strategy
@@ -65,6 +65,8 @@ Notes: No menu-content changes are included in this frame revision.
 
 - Complete member page headers remain visible while their page content scrolls.
 - A complete page header includes its title, horizontal information row and divider, plus 5 px of white clearance below that divider.
+- Pages without a labeled information row use a standard horizontal divider beneath the title; specialized editor headers join the same frozen region.
+- The complete frozen-header treatment applies to member, client, and administrator roles on every authenticated page that has a page header.
 - The pinned header sits at the desktop top boundary or immediately below the mobile member bar; the 5 px clearance belongs below its divider.
 - The current member navigation and responsive breakpoint remain unchanged in this revision.
 
@@ -84,3 +86,4 @@ Notes: No menu-content changes are included in this frame revision.
 - Established the existing authenticated desktop, tablet, and mobile frame models.
 - Added pinned member page headers with a 5 px clearance from the applicable top boundary.
 - Expanded the frozen region to include each page's horizontal information row and divider, plus 5 px of white clearance below the divider.
+- Extended the complete frozen-header pattern to every authenticated page header and every application role, including standard-divider fallbacks and the Pulse posting editor.
