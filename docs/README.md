@@ -16,6 +16,7 @@ This directory is the canonical reference for the Orbit Systems / OSai website e
 | [Access request and approval flow](access/access-request-and-approval.md) | Neon-backed identity setup, email validation, pending approval, administrative decisions, and confirmation messages |
 | [Lifecycle tracking and nudges](operations/lifecycle-tracking-and-nudges.md) | Admin lifecycle tracking, stalled-state detection, reminders, escalation, and audit requirements |
 | [Canonical lifecycle statuses](reference/lifecycle-statuses.md) | Shared state names, meanings, allowed transitions, responsible parties, and terminal states |
+| [Application frame](../design/FRAME.md) | Persistent member and admin shell behavior, including navigation, top bars, and sticky page headers |
 | [Foundation roadmap](../FOUNDATION_ROADMAP.md) | Product vision, access model, architecture, delivery phases, security, and scope guardrails |
 
 ## Reading order by task
@@ -23,7 +24,8 @@ This directory is the canonical reference for the Orbit Systems / OSai website e
 ### Public website or navigation work
 
 1. Website information architecture
-2. Foundation roadmap sections 1–4
+2. Application frame
+3. Foundation roadmap sections 1–4
 
 ### Account onboarding or Neon integration
 

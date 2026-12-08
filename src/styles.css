@@ -435,6 +435,25 @@ body.modal-open { overflow:hidden; }
 .agreements-content .member-page-head { margin-bottom:38px; }
 .projects-content .member-page-head { margin-bottom:27px; }
 .project-details-content .member-page-head { margin-bottom:27px; }
+.member-content>.member-page-head,
+.member-content>*>.member-page-head:not(.admin-page-header .member-page-head) {
+  position:sticky;
+  top:5px;
+  z-index:9;
+  padding-top:5px;
+  background:#fff;
+}
+.admin-page-header {
+  position:sticky;
+  top:5px;
+  z-index:9;
+  padding-top:5px;
+  background:#fff;
+}
+.admin-page-header>.member-page-head {
+  position:static;
+  padding-top:0;
+}
 .projects-content .toolbar { box-shadow:inset 0 -1px #d4dde2; }
 .dashboard-page-header { min-height:43px;display:flex;align-items:center;padding:0 16px;color:#0c1b2a;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 -1px #d4dde2;margin-bottom:24px; }
 .dashboard-notice { margin-bottom:30px; }
@@ -472,6 +491,9 @@ body.modal-open { overflow:hidden; }
 .legal-document-row .legal-document-locked svg { width:15px; }
 @media(max-width:780px) {
   .agreements-mobile-topbar { display:flex; }
+  .member-content>.member-page-head,
+  .member-content>*>.member-page-head:not(.admin-page-header .member-page-head),
+  .admin-page-header { top:77px; }
   .member-content.dashboard-content,.member-content.structured-content,.member-content.agreements-content,.member-content.projects-content,.member-content.project-details-content { padding-top:20px; }
   .legal-document-head { display:none; }
   .legal-document-row { grid-template-columns:1fr auto; }
