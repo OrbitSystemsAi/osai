@@ -3171,11 +3171,12 @@ function AdminToolsPage() {
     finally { setSaving(false); }
   };
   return <>
-    <PageHead title="Tools" intro="Manage the shared OSai tool dictionary and identify stack and integration capabilities." />
-    <div className="toolbar admin-project-toolbar prospects-toolbar"><span className="admin-project-toolbar-title">Tool Dictionary</span><div className="admin-project-toolbar-actions">
-      <label className="search"><Search size={18} /><input aria-label="Search tools" placeholder="Search tools" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} /></label>
-      <button className="admin-add-project" type="button" onClick={() => setShowForm((open) => !open)}>{showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Tool"}</button>
-    </div></div>
+    <PageHead title="Tools" intro="Manage the shared OSai tool dictionary and identify stack and integration capabilities." bar={(
+      <div className="toolbar admin-project-toolbar prospects-toolbar"><span className="admin-project-toolbar-title">Tool Dictionary</span><div className="admin-project-toolbar-actions">
+        <label className="search"><Search size={18} /><input aria-label="Search tools" placeholder="Search tools" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} /></label>
+        <button className="admin-add-project" type="button" onClick={() => setShowForm((open) => !open)}>{showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Tool"}</button>
+      </div></div>
+    )} />
     {showForm && <form className="tool-form" onSubmit={submit}>
       <ToolEditorFields form={form} setForm={setForm} />
       <button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Tool"}</button>
@@ -3274,14 +3275,15 @@ function AdminUsersPage({ currentAuthUserId, roleFilter }: { currentAuthUserId: 
       : "Review user access, required legal documents, project teams, and administrator rights.";
   return (
     <>
-      <PageHead title={directoryTitle} intro={directoryIntro} />
-      <div className="toolbar admin-users-toolbar">
-        <span className="admin-project-toolbar-title">{directoryTitle} Directory</span>
-        <label className="search">
-          <Search size={18} />
-          <input aria-label={`Search ${directoryTitle.toLowerCase()}`} placeholder={`Search ${directoryTitle.toLowerCase()}`} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
-        </label>
-      </div>
+      <PageHead title={directoryTitle} intro={directoryIntro} bar={(
+        <div className="toolbar admin-users-toolbar">
+          <span className="admin-project-toolbar-title">{directoryTitle} Directory</span>
+          <label className="search">
+            <Search size={18} />
+            <input aria-label={`Search ${directoryTitle.toLowerCase()}`} placeholder={`Search ${directoryTitle.toLowerCase()}`} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+          </label>
+        </div>
+      )} />
       {message && (
         <p className="profile-message" role="status">
           {message}

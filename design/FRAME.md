@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.4
+Version: 1.5
 Last Updated: 2026-12-08
 
 ## Frame Strategy
@@ -89,3 +89,4 @@ Notes: No menu-content changes are included in this frame revision.
 - Extended the complete frozen-header pattern to every authenticated page header and every application role, including standard-divider fallbacks and the Pulse posting editor.
 - Aligned the Prospects page with the shared pattern by joining its directory, search, and add controls to the frozen title header.
 - Normalized the Prospects information row to the shared 43 px header-row height so its horizontal divider aligns with other pages.
+- Aligned Clients and Tools directory rows to the shared frozen-header geometry and removed Support's duplicate content divider.

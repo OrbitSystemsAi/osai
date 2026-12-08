@@ -450,6 +450,8 @@ body.modal-open { overflow:hidden; }
 .member-page-freeze>.toolbar,
 .member-page-freeze>.legal-document-head { margin-bottom:0; }
 .member-page-divider { height:1px; background:#d4dde2; }
+.member-page-freeze>.admin-users-toolbar { height:43px; min-height:43px; padding:0 16px; box-sizing:border-box; border-bottom:1px solid #ccd6dc; }
+.support-page>.support-faq { border-top:0; }
 .posting-editor-freeze>.posting-editor-title { padding-top:34px; }
 .posting-editor-freeze>.posting-editor-header { border-bottom:1px solid #d4dde2; }
 .posting-editor>.posting-editor-error { margin:16px 16px 0; }
@@ -505,6 +507,7 @@ body.modal-open { overflow:hidden; }
   .member-content>.member-page-freeze,
   .member-content>*>.member-page-freeze,
   .admin-page-header { top:72px; }
+  .member-page-freeze>.admin-users-toolbar { height:auto; padding:10px 16px; }
   .member-content.dashboard-content,.member-content.structured-content,.member-content.agreements-content,.member-content.projects-content,.member-content.project-details-content { padding-top:20px; }
   .legal-document-head { display:none; }
   .legal-document-row { grid-template-columns:1fr auto; }
