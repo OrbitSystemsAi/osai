@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.2
+Version: 1.3
 Last Updated: 2026-12-08
 
 ## Frame Strategy
@@ -87,3 +87,4 @@ Notes: No menu-content changes are included in this frame revision.
 - Added pinned member page headers with a 5 px clearance from the applicable top boundary.
 - Expanded the frozen region to include each page's horizontal information row and divider, plus 5 px of white clearance below the divider.
 - Extended the complete frozen-header pattern to every authenticated page header and every application role, including standard-divider fallbacks and the Pulse posting editor.
+- Aligned the Prospects page with the shared pattern by joining its directory, search, and add controls to the frozen title header.

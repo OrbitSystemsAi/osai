@@ -2916,19 +2916,20 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
   const visibleProspects = prospects.filter((prospect) => !normalizedQuery || [prospect.display_name, prospect.contact_title, prospect.company_name, prospect.industry, prospect.email, prospect.business_email, prospect.phone, prospect.business_phone, prospect.website_url, prospect.facebook_url, prospect.instagram_url, prospect.linkedin_url, prospect.x_url, prospect.youtube_url, prospect.tiktok_url, prospect.status, prospect.problem_statement, prospect.desired_outcomes, prospect.proposed_solution, prospect.ideas, prospect.next_step, prospect.notes].join(" ").toLowerCase().includes(normalizedQuery));
   return (
     <>
-      <PageHead title="Prospects" intro="" />
-      <div className="toolbar admin-project-toolbar prospects-toolbar">
-        <span className="admin-project-toolbar-title">Prospect Directory</span>
-        <div className="admin-project-toolbar-actions">
-          <label className="search">
-            <Search size={18} />
-            <input aria-label="Search prospects" placeholder="Search prospects" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
-          </label>
-          <button className="admin-add-project" type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
-            {showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Prospect"}
-          </button>
+      <PageHead title="Prospects" intro="" bar={(
+        <div className="toolbar admin-project-toolbar prospects-toolbar">
+          <span className="admin-project-toolbar-title">Prospect Directory</span>
+          <div className="admin-project-toolbar-actions">
+            <label className="search">
+              <Search size={18} />
+              <input aria-label="Search prospects" placeholder="Search prospects" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+            </label>
+            <button className="admin-add-project" type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
+              {showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Prospect"}
+            </button>
+          </div>
         </div>
-      </div>
+      )} />
       {showForm && (
         <form className="prospect-form" onSubmit={submit}>
           <fieldset>
