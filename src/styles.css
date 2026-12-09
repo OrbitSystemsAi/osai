@@ -616,6 +616,8 @@ body.modal-open { overflow:hidden; }
 .dashboard-progress-visual>i{height:22px;display:block;background:#e4eaed}
 .dashboard-progress-visual>i>em{height:100%;display:block;background:#159da5}
 .dashboard-progress-visual>div{display:flex;justify-content:space-between;color:#5c7080;font-size:11px}
+.dashboard-billable-hours{display:flex;align-items:center;justify-content:space-between;margin:16px 0 0;padding-top:14px;border-top:1px solid #e1e8eb;color:#5c7080;font-size:11px}
+.dashboard-billable-hours strong{color:#071d3a;font-size:16px}
 .dashboard-chart-empty{display:grid;place-items:center;color:#7a8994}
 .dashboard-chart-empty p,.dashboard-empty-row,.dashboard-data-message{margin:0;color:#6b7d89;font:500 13px/1.6 Manrope,sans-serif}
 .dashboard-data-message{margin:0 0 24px}

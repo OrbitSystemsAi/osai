@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       ? await sql`
           SELECT project.id, project.slug, project.name, project.description, project.image_url,
             project.user_goal, project.cost_budget, project.cost_actual, project.adoption_rate,
-            project.forecast_penetration, project.milestones, project.tasks,
+            project.forecast_penetration, project.billable_hours, project.milestones, project.tasks,
             'project_access_approved'::text AS membership_status,
             count(members.auth_user_id) FILTER (WHERE members.status IN ('project_agreement_signed', 'project_access_approved'))::int AS user_actual
           FROM projects project
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       : await sql`
           SELECT project.id, project.slug, project.name, project.description, project.image_url,
             project.user_goal, project.cost_budget, project.cost_actual, project.adoption_rate,
-            project.forecast_penetration, project.milestones, project.tasks,
+            project.forecast_penetration, project.billable_hours, project.milestones, project.tasks,
             membership.status AS membership_status,
             count(members.auth_user_id) FILTER (WHERE members.status IN ('project_agreement_signed', 'project_access_approved'))::int AS user_actual
           FROM projects project
@@ -49,6 +49,7 @@ export async function GET(request: Request) {
       cost_actual: Number(project.cost_actual),
       adoption_rate: Number(project.adoption_rate),
       forecast_penetration: Number(project.forecast_penetration),
+      billable_hours: Number(project.billable_hours),
       milestones: project.milestones,
       tasks: project.tasks,
       membership_status: project.membership_status,

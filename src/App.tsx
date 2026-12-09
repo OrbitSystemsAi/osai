@@ -532,6 +532,7 @@ type DashboardProject = {
   cost_actual: number;
   adoption_rate: number;
   forecast_penetration: number;
+  billable_hours: number;
   milestones: Milestone[];
   tasks: Array<{ name: string; dueDate: string; status: "to_do" | "in_progress" | "completed" }>;
   membership_status?: string;
@@ -587,6 +588,7 @@ function Dashboard() {
   const availableProjects = data.availableProjects;
   const totalBudget = currentProjects.reduce((total, project) => total + project.cost_budget, 0);
   const totalActual = currentProjects.reduce((total, project) => total + project.cost_actual, 0);
+  const totalBillableHours = currentProjects.reduce((total, project) => total + project.billable_hours, 0);
   const budgetProgress = totalBudget > 0 ? Math.min(100, (totalActual / totalBudget) * 100) : 0;
   const milestoneCounts = currentProjects.flatMap((project) => project.milestones || []).reduce(
     (counts, milestone) => ({ ...counts, [milestone.status]: counts[milestone.status] + 1 }),
@@ -631,6 +633,7 @@ function Dashboard() {
                 <i><em style={{ width: `${budgetProgress}%` }} /></i>
                 <div><span>Actual</span><b>{totalBudget > 0 ? `${Math.round(budgetProgress)}%` : "—"}</b></div>
               </div>
+              <p className="dashboard-billable-hours"><span>Billable hours</span><strong>{totalBillableHours > 0 ? totalBillableHours.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "Not entered"}</strong></p>
             </article>
 
             <article className="analytic analytic-bars">
@@ -2736,6 +2739,8 @@ type AdminProjectDetail = AdminProject & {
   cost_actual: number;
   adoption_rate: number;
   forecast_penetration: number;
+  ai_assisted_estimate_hours: number;
+  billable_hours: number;
   milestones: Milestone[];
   tasks: ProjectTask[];
   problem_content: StoryBlock[];
@@ -3552,6 +3557,8 @@ function projectDetailFromApi(project: AdminProjectDetail): AdminProjectDetail {
     cost_actual: Number(project.cost_actual),
     adoption_rate: Number(project.adoption_rate),
     forecast_penetration: Number(project.forecast_penetration),
+    ai_assisted_estimate_hours: Number(project.ai_assisted_estimate_hours),
+    billable_hours: Number(project.billable_hours),
     milestones: project.milestones || [],
     tasks: project.tasks || [],
     problem_content: project.problem_content || [],
@@ -3572,6 +3579,7 @@ function storyContentPayload(project: AdminProjectDetail) {
     competitionContent: project.competition_content,
     marketContent: project.market_content,
     businessModelContent: project.business_model_content,
+    aiAssistedEstimateHours: project.ai_assisted_estimate_hours,
   };
 }
 
@@ -4602,7 +4610,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
               </div>
             ) : pitchSection === "Traction" ? (
               <form className="project-analytics-editor" onSubmit={(event) => { event.preventDefault(); void saveAnalytics(); }}>
-                <header><h2>Dashboard Analytics</h2><p>These verified values appear only on dashboards for members with approved project access.</p></header>
+                <header><h2>Dashboard Analytics</h2><p>The ai-assisted estimate is admin-only. Members with approved project access see only the calculated billable hours.</p></header>
                 <div>
                   <label>Approved users<strong>{draft.user_actual}</strong><small>Derived from active project memberships</small></label>
                   <label>User goal<input type="number" min="0" step="1" value={draft.user_goal} onChange={(event) => setDraft({ ...draft, user_goal: Math.max(0, Number(event.target.value)) })} /></label>
@@ -4610,6 +4618,8 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                   <label>Cost actual<input type="number" min="0" step="0.01" value={draft.cost_actual} onChange={(event) => setDraft({ ...draft, cost_actual: Math.max(0, Number(event.target.value)) })} /></label>
                   <label>Adoption rate (%)<input type="number" min="0" max="100" step="0.01" value={draft.adoption_rate} onChange={(event) => setDraft({ ...draft, adoption_rate: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
                   <label>Forecast penetration (%)<input type="number" min="0" max="100" step="0.01" value={draft.forecast_penetration} onChange={(event) => setDraft({ ...draft, forecast_penetration: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
+                  <label>ai-assisted estimated hours<input type="number" min="0" step="0.25" value={draft.ai_assisted_estimate_hours} onChange={(event) => setDraft({ ...draft, ai_assisted_estimate_hours: Math.max(0, Number(event.target.value)) })} /><small>Admin only · multiplied by 4</small></label>
+                  <label>Billable hours<strong>{(draft.ai_assisted_estimate_hours * 4).toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong><small>Member-visible calculated result</small></label>
                 </div>
                 <button type="submit">Save Analytics</button>
               </form>

@@ -20,6 +20,7 @@ type DashboardBody = {
   costActual?: number
   adoptionRate?: number
   forecastPenetration?: number
+  aiAssistedEstimateHours?: number
   milestones?: Array<{ id: string; name: string; date: string; status: string }>
   tasks?: Array<{ id: string; name: string; description: string; status: string; dueDate: string }>
   problemContent?: Array<{ id: string; rowId?: string; type: string; text?: string; imageUrl?: string; caption?: string; alt?: string }>
@@ -30,7 +31,7 @@ type DashboardBody = {
 }
 
 function validDashboard(body: DashboardBody) {
-  const numbers = [body.userGoal, body.costBudget, body.costActual, body.adoptionRate, body.forecastPenetration]
+  const numbers = [body.userGoal, body.costBudget, body.costActual, body.adoptionRate, body.forecastPenetration, body.aiAssistedEstimateHours]
   if (numbers.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) return false
   if ((body.adoptionRate ?? 0) > 100 || (body.forecastPenetration ?? 0) > 100) return false
   if (!Array.isArray(body.milestones) || !Array.isArray(body.tasks)) return false
@@ -52,6 +53,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       SELECT p.id, p.name, p.slug, p.description, p.status, p.access_level, p.image_url,
         p.industry, p.category, p.sub_category,
         p.user_goal, p.cost_budget, p.cost_actual, p.adoption_rate, p.forecast_penetration,
+        p.ai_assisted_estimate_hours, p.billable_hours,
         p.milestones, p.tasks, p.problem_content, p.solution_content, p.competition_content,
         p.market_content, p.business_model_content, p.created_at, p.updated_at, count(pm.auth_user_id)::int AS user_actual
       FROM projects p
@@ -89,6 +91,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           sub_category=${dashboard.subCategory?.trim() || ''}, user_goal=${dashboard.userGoal || 0},
           cost_budget=${dashboard.costBudget || 0}, cost_actual=${dashboard.costActual || 0},
           adoption_rate=${dashboard.adoptionRate || 0}, forecast_penetration=${dashboard.forecastPenetration || 0},
+          ai_assisted_estimate_hours=${dashboard.aiAssistedEstimateHours || 0},
           milestones=${milestones}::jsonb, tasks=${tasks}::jsonb, problem_content=${problemContent}::jsonb,
           solution_content=${solutionContent}::jsonb,
           competition_content=${competitionContent}::jsonb, market_content=${marketContent}::jsonb,
