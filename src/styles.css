@@ -432,6 +432,7 @@ body.modal-open { overflow:hidden; }
 .member-content { width:100%; max-width:none; margin:0; padding:var(--hub-page-padding); box-sizing:border-box; }
 .agreements-mobile-topbar { display:none; }
 .member-content.dashboard-content,.member-content.structured-content,.member-content.agreements-content,.member-content.projects-content,.member-content.project-details-content { padding-top:28px; }
+.member-content.dashboard-content>:not(.member-page-freeze) { display:none!important; }
 .member-content .member-page-head {
   min-height:var(--hub-header-title-height);
   margin-bottom:0;
