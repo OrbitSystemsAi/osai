@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
@@ -568,6 +568,121 @@ const dashboardSectionCopy: Record<DashboardSection, { title: string }> = {
   discovery: { title: "Discovery" },
 };
 
+type DashboardVisualSpec = {
+  label: string;
+  value: number;
+  display: string;
+  values: number[];
+  max: number;
+};
+
+function DashboardVisualGrid({ section, data }: { section: DashboardSection; data: DashboardData }) {
+  const projects = data.currentProjects;
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const average = (values: number[]) => values.length ? sum(values) / values.length : 0;
+  const milestones = projects.flatMap((project) => project.milestones || []);
+  const tasks = projects.flatMap((project) => project.tasks || []);
+  const generatedAt = data.generatedAt ? new Date(data.generatedAt).getTime() : 0;
+  const overdue = tasks.filter((task) => task.status !== "completed" && task.dueDate && generatedAt > 0 && new Date(`${task.dueDate}T23:59:59`).getTime() < generatedAt).length;
+  const budget = sum(projects.map((project) => project.cost_budget));
+  const actual = sum(projects.map((project) => project.cost_actual));
+  const hours = sum(projects.map((project) => project.billable_hours));
+  const goals = sum(projects.map((project) => project.user_goal));
+  const users = sum(projects.map((project) => project.user_actual));
+  const adoption = projects.map((project) => project.adoption_rate).filter((value) => value > 0);
+  const forecast = projects.map((project) => project.forecast_penetration).filter((value) => value > 0);
+  const milestoneStatus = (status: Milestone["status"]) => milestones.filter((milestone) => milestone.status === status).length;
+  const taskStatus = (status: DashboardProject["tasks"][number]["status"]) => tasks.filter((task) => task.status === status).length;
+  const currency = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: value >= 1000000 ? "compact" : "standard", maximumFractionDigits: 0 }).format(value);
+  const count = (label: string, value: number, values: number[] = [value], max = Math.max(1, value)): DashboardVisualSpec => ({ label, value, display: value.toLocaleString(), values, max });
+  const percent = (label: string, value: number, values: number[] = [value]): DashboardVisualSpec => ({ label, value, display: `${Math.round(value)}%`, values, max: 100 });
+  const money = (label: string, value: number, values: number[] = [value], max = Math.max(1, budget)): DashboardVisualSpec => ({ label, value, display: currency(value), values, max });
+  const specs: Record<DashboardSection, DashboardVisualSpec[]> = {
+    sales: [
+      percent("Forecast penetration", average(forecast), forecast),
+      percent("Highest forecast", forecast.length ? Math.max(...forecast) : 0, forecast),
+      count("Forecast-ready projects", forecast.length, forecast),
+      percent("Adoption signal", average(adoption), adoption),
+      count("Approved users", users, projects.map((project) => project.user_actual)),
+      count("User goal", goals, projects.map((project) => project.user_goal)),
+      money("Portfolio budget", budget, projects.map((project) => project.cost_budget)),
+      count("Active projects", projects.length, projects.map(() => 1)),
+    ],
+    portfolio: [
+      count("Active projects", projects.length, projects.map(() => 1)),
+      money("Budget", budget, projects.map((project) => project.cost_budget)),
+      money("Actual cost", actual, projects.map((project) => project.cost_actual)),
+      count("Billable hours", hours, projects.map((project) => project.billable_hours)),
+      count("Approved users", users, projects.map((project) => project.user_actual)),
+      count("User goal", goals, projects.map((project) => project.user_goal)),
+      percent("Average adoption", average(adoption), adoption),
+      percent("Average forecast", average(forecast), forecast),
+    ],
+    timeline: [
+      count("Milestones", milestones.length, projects.map((project) => (project.milestones || []).length)),
+      count("Completed milestones", milestoneStatus("completed"), [milestoneStatus("completed"), milestoneStatus("in_progress"), milestoneStatus("planned")], Math.max(1, milestones.length)),
+      count("Milestones in progress", milestoneStatus("in_progress"), [milestoneStatus("completed"), milestoneStatus("in_progress"), milestoneStatus("planned")], Math.max(1, milestones.length)),
+      count("Planned milestones", milestoneStatus("planned"), [milestoneStatus("completed"), milestoneStatus("in_progress"), milestoneStatus("planned")], Math.max(1, milestones.length)),
+      count("Tasks", tasks.length, projects.map((project) => (project.tasks || []).length)),
+      count("Completed tasks", taskStatus("completed"), [taskStatus("completed"), taskStatus("in_progress"), taskStatus("to_do")], Math.max(1, tasks.length)),
+      count("Tasks in progress", taskStatus("in_progress"), [taskStatus("completed"), taskStatus("in_progress"), taskStatus("to_do")], Math.max(1, tasks.length)),
+      count("Overdue", overdue, [overdue, Math.max(0, tasks.length - overdue)], Math.max(1, tasks.length)),
+    ],
+    marketing: [
+      percent("Average adoption", average(adoption), adoption),
+      percent("Highest adoption", adoption.length ? Math.max(...adoption) : 0, adoption),
+      count("Measured projects", adoption.length, adoption),
+      percent("Forecast penetration", average(forecast), forecast),
+      count("Approved users", users, projects.map((project) => project.user_actual)),
+      count("User goal", goals, projects.map((project) => project.user_goal)),
+      percent("Goal attainment", goals ? (users / goals) * 100 : 0, projects.map((project) => project.user_goal ? (project.user_actual / project.user_goal) * 100 : 0)),
+      count("Active projects", projects.length, projects.map(() => 1)),
+    ],
+    potential: [
+      count("User goal", goals, projects.map((project) => project.user_goal)),
+      count("Approved users", users, projects.map((project) => project.user_actual)),
+      count("User opportunity", Math.max(0, goals - users), projects.map((project) => Math.max(0, project.user_goal - project.user_actual))),
+      percent("Average forecast", average(forecast), forecast),
+      percent("Highest forecast", forecast.length ? Math.max(...forecast) : 0, forecast),
+      money("Budget remaining", Math.max(0, budget - actual), projects.map((project) => Math.max(0, project.cost_budget - project.cost_actual))),
+      count("Available projects", data.availableProjects.length, data.availableProjects.map(() => 1)),
+      count("Pending projects", data.pendingProjects.length, data.pendingProjects.map(() => 1)),
+    ],
+    discovery: [
+      count("Current projects", projects.length, projects.map(() => 1)),
+      count("Available projects", data.availableProjects.length, data.availableProjects.map(() => 1)),
+      count("Pending access", data.pendingProjects.length, data.pendingProjects.map(() => 1)),
+      count("Project profiles", projects.filter((project) => project.description.trim()).length, projects.map((project) => project.description.trim() ? 1 : 0)),
+      count("Milestones", milestones.length, projects.map((project) => (project.milestones || []).length)),
+      count("Tasks", tasks.length, projects.map((project) => (project.tasks || []).length)),
+      percent("Task completion", tasks.length ? (taskStatus("completed") / tasks.length) * 100 : 0, projects.map((project) => project.tasks?.length ? (project.tasks.filter((task) => task.status === "completed").length / project.tasks.length) * 100 : 0)),
+      percent("Access coverage", projects.length + data.availableProjects.length + data.pendingProjects.length ? (projects.length / (projects.length + data.availableProjects.length + data.pendingProjects.length)) * 100 : 0, [projects.length, data.availableProjects.length, data.pendingProjects.length]),
+    ],
+  };
+  const visualValues = (spec: DashboardVisualSpec) => spec.values.length ? spec.values.slice(0, 8) : [0];
+  return (
+    <section className="dashboard-visual-grid" aria-label={`${dashboardSectionCopy[section].title} visuals`}>
+      {specs[section].map((spec, index) => {
+        const values = visualValues(spec);
+        const peak = Math.max(1, spec.max, ...values);
+        const ratio = Math.max(0, Math.min(100, (spec.value / Math.max(1, spec.max)) * 100));
+        const points = values.map((value, pointIndex) => `${values.length === 1 ? 50 : (pointIndex / (values.length - 1)) * 100},${94 - (Math.max(0, value) / peak) * 82}`).join(" ");
+        return (
+          <figure className={`dashboard-visual dashboard-visual-${index % 6}`} key={spec.label} aria-label={`${spec.label}: ${spec.display}`}>
+            <figcaption><span>{spec.label}</span><strong>{spec.display}</strong></figcaption>
+            {index % 6 === 0 && <div className="visual-ring" style={{ "--visual-progress": `${ratio}%` } as CSSProperties}><i /></div>}
+            {index % 6 === 1 && <div className="visual-bars">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ height: `${Math.max(4, (Math.max(0, value) / peak) * 100)}%` }} />)}</div>}
+            {index % 6 === 2 && <svg className="visual-line" viewBox="0 0 100 100" role="img" aria-label={`${spec.label} trend`}><path d="M0 94H100" /><polyline points={points || "0,94 100,94"} /></svg>}
+            {index % 6 === 3 && <div className="visual-meter"><i><em style={{ width: `${ratio}%` }} /></i><b>{Math.round(ratio)}%</b></div>}
+            {index % 6 === 4 && <div className="visual-dots">{Array.from({ length: 20 }, (_, dot) => <i className={dot < Math.round(ratio / 5) ? "active" : ""} key={dot} />)}</div>}
+            {index % 6 === 5 && <div className="visual-stack">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ flexGrow: Math.max(1, value) }} />)}</div>}
+          </figure>
+        );
+      })}
+    </section>
+  );
+}
+
 function ProjectSnapshot({ project, available = false }: { project: DashboardProjectPreview; available?: boolean }) {
   const initials = project.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "OS";
   return (
@@ -654,6 +769,7 @@ function Dashboard({ role }: { role: AccountRole }) {
           </nav>
         )}
       />
+      <DashboardVisualGrid section={activeSection} data={data} />
       {error ? <p className="dashboard-data-message error" role="alert">{error}</p> : null}
       {loading ? <p className="dashboard-data-message" role="status">Loading your project data…</p> : null}
       <div className="modular-dashboard">
