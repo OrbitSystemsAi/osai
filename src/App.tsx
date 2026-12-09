@@ -575,6 +575,7 @@ type DashboardVisualSpec = {
   values: number[];
   max: number;
 };
+type DashboardVisualKind = "ring" | "columns" | "line" | "meter" | "dots" | "stack" | "funnel" | "timeline" | "heatmap" | "scatter" | "bars" | "steps";
 
 function DashboardVisualGrid({ section, data }: { section: DashboardSection; data: DashboardData }) {
   const projects = data.currentProjects;
@@ -659,23 +660,38 @@ function DashboardVisualGrid({ section, data }: { section: DashboardSection; dat
       percent("Access coverage", projects.length + data.availableProjects.length + data.pendingProjects.length ? (projects.length / (projects.length + data.availableProjects.length + data.pendingProjects.length)) * 100 : 0, [projects.length, data.availableProjects.length, data.pendingProjects.length]),
     ],
   };
+  const kinds: Record<DashboardSection, DashboardVisualKind[]> = {
+    sales: ["funnel", "steps", "bars", "line", "ring", "meter", "columns", "dots"],
+    portfolio: ["stack", "columns", "bars", "line", "dots", "meter", "ring", "scatter"],
+    timeline: ["timeline", "steps", "bars", "columns", "dots", "line", "meter", "heatmap"],
+    marketing: ["ring", "columns", "scatter", "line", "dots", "stack", "meter", "heatmap"],
+    potential: ["meter", "dots", "steps", "scatter", "ring", "bars", "columns", "funnel"],
+    discovery: ["heatmap", "dots", "funnel", "scatter", "timeline", "bars", "ring", "stack"],
+  };
   const visualValues = (spec: DashboardVisualSpec) => spec.values.length ? spec.values.slice(0, 8) : [0];
   return (
-    <section className="dashboard-visual-grid" aria-label={`${dashboardSectionCopy[section].title} visuals`}>
+    <section className={`dashboard-visual-grid dashboard-visual-grid-${section}`} aria-label={`${dashboardSectionCopy[section].title} visuals`}>
       {specs[section].map((spec, index) => {
         const values = visualValues(spec);
         const peak = Math.max(1, spec.max, ...values);
         const ratio = Math.max(0, Math.min(100, (spec.value / Math.max(1, spec.max)) * 100));
         const points = values.map((value, pointIndex) => `${values.length === 1 ? 50 : (pointIndex / (values.length - 1)) * 100},${94 - (Math.max(0, value) / peak) * 82}`).join(" ");
+        const kind = kinds[section][index];
         return (
-          <figure className={`dashboard-visual dashboard-visual-${index % 6}`} key={spec.label} aria-label={`${spec.label}: ${spec.display}`}>
+          <figure className={`dashboard-visual dashboard-visual-${kind}`} key={spec.label} aria-label={`${spec.label}: ${spec.display}`}>
             <figcaption><span>{spec.label}</span><strong>{spec.display}</strong></figcaption>
-            {index % 6 === 0 && <div className="visual-ring" style={{ "--visual-progress": `${ratio}%` } as CSSProperties}><i /></div>}
-            {index % 6 === 1 && <div className="visual-bars">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ height: `${Math.max(4, (Math.max(0, value) / peak) * 100)}%` }} />)}</div>}
-            {index % 6 === 2 && <svg className="visual-line" viewBox="0 0 100 100" role="img" aria-label={`${spec.label} trend`}><path d="M0 94H100" /><polyline points={points || "0,94 100,94"} /></svg>}
-            {index % 6 === 3 && <div className="visual-meter"><i><em style={{ width: `${ratio}%` }} /></i><b>{Math.round(ratio)}%</b></div>}
-            {index % 6 === 4 && <div className="visual-dots">{Array.from({ length: 20 }, (_, dot) => <i className={dot < Math.round(ratio / 5) ? "active" : ""} key={dot} />)}</div>}
-            {index % 6 === 5 && <div className="visual-stack">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ flexGrow: Math.max(1, value) }} />)}</div>}
+            {kind === "ring" && <div className="visual-ring" style={{ "--visual-progress": `${ratio}%` } as CSSProperties}><i /></div>}
+            {kind === "columns" && <div className="visual-columns">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ height: `${Math.max(4, (Math.max(0, value) / peak) * 100)}%` }} />)}</div>}
+            {kind === "line" && <svg className="visual-line" viewBox="0 0 100 100" role="img" aria-label={`${spec.label} trend`}><path d="M0 94H100" /><polyline points={points || "0,94 100,94"} /></svg>}
+            {kind === "meter" && <div className="visual-meter"><i><em style={{ width: `${ratio}%` }} /></i><b>{Math.round(ratio)}%</b></div>}
+            {kind === "dots" && <div className="visual-dots">{Array.from({ length: 20 }, (_, dot) => <i className={dot < Math.round(ratio / 5) ? "active" : ""} key={dot} />)}</div>}
+            {kind === "stack" && <div className="visual-stack">{values.map((value, valueIndex) => <i key={`${value}-${valueIndex}`} style={{ flexGrow: Math.max(1, value) }} />)}</div>}
+            {kind === "funnel" && <div className="visual-funnel">{[100, 78, 56, 36].map((width, stage) => <i key={width} style={{ width: `${Math.max(12, width * (ratio ? Math.max(.28, ratio / 100) : .28))}%` }}><em>{stage + 1}</em></i>)}</div>}
+            {kind === "timeline" && <div className="visual-timeline"><span>{Array.from({ length: Math.max(4, Math.min(7, values.length || 4)) }, (_, step) => <i className={step < Math.max(1, Math.round(ratio / 20)) ? "active" : ""} key={step} />)}</span></div>}
+            {kind === "heatmap" && <div className="visual-heatmap">{Array.from({ length: 28 }, (_, cell) => { const value = values[cell % values.length] || 0; return <i key={cell} style={{ opacity: .18 + (Math.max(0, value) / peak) * .82 }} />; })}</div>}
+            {kind === "scatter" && <svg className="visual-scatter" viewBox="0 0 100 100" role="img" aria-label={`${spec.label} distribution`}>{values.map((value, valueIndex) => <circle key={`${value}-${valueIndex}`} cx={12 + ((valueIndex * 23) % 76)} cy={88 - (Math.max(0, value) / peak) * 72} r={4 + (valueIndex % 3)} />)}</svg>}
+            {kind === "bars" && <div className="visual-horizontal-bars">{values.slice(0, 6).map((value, valueIndex) => <i key={`${value}-${valueIndex}`}><em style={{ width: `${Math.max(3, (Math.max(0, value) / peak) * 100)}%` }} /></i>)}</div>}
+            {kind === "steps" && <div className="visual-steps">{[20, 40, 60, 80, 100].map((step) => <i className={step <= ratio ? "active" : ""} key={step} style={{ width: `${step}%` }} />)}</div>}
           </figure>
         );
       })}
