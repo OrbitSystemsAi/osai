@@ -718,11 +718,7 @@ function Dashboard({ role }: { role: AccountRole }) {
             </article> : null}
           </div>
           <p className="forecast-note">Values are limited to projects you can access and reflect the latest administrator-entered or membership-derived data.</p>
-        </section> : (
-          <section className="dashboard-module dashboard-group-empty" aria-live="polite">
-            <h2>{dashboardSectionCopy[activeSection].title} visuals</h2>
-          </section>
-        )}
+        </section> : null}
 
         {activeSection === "timeline" && urgentItems.length > 0 && (
           <section className="dashboard-module action-module urgent-module">
