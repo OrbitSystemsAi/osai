@@ -474,9 +474,7 @@ body.modal-open { overflow:hidden; }
 .dashboard-page-header button{height:43px;padding:0;border:0;background:transparent;color:#687a89;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
 .dashboard-page-header button:hover,.dashboard-page-header button:focus-visible{color:#ff7a00;outline:0}
 .dashboard-page-header button.active{color:#ff7a00}
-.dashboard-notice { margin-bottom:30px; }
 .structured-page-header { min-height:43px;display:flex;align-items:center;padding:0;color:#0c1b2a;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 -1px #d4dde2;margin-bottom:24px; }
-.structured-page-notice { margin-bottom:30px; }
 .structured-content .notification-actions { margin:0 0 12px; }
 .legal-document-head,.legal-document-row { grid-template-columns:minmax(320px,2fr) minmax(190px,1fr) minmax(170px,.85fr) minmax(150px,.75fr) 190px; }
 .legal-document-head { margin-bottom:12px;padding:0 0 14px;color:#0c1b2a;text-transform:none;letter-spacing:0;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 -1px #d4dde2; }

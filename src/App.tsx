@@ -654,12 +654,6 @@ function Dashboard({ role }: { role: AccountRole }) {
           </nav>
         )}
       />
-      <div className="info-banner dashboard-notice">
-        <LayoutDashboard />
-        <span>
-          <strong>{dashboardSectionCopy[activeSection].title}</strong>
-        </span>
-      </div>
       {error ? <p className="dashboard-data-message error" role="alert">{error}</p> : null}
       {loading ? <p className="dashboard-data-message" role="status">Loading your project data…</p> : null}
       <div className="modular-dashboard">
@@ -5081,43 +5075,23 @@ function ProfilePage({ identity, role, onSaved }: { identity: MemberIdentity; ro
   );
 }
 
-const structuredPageContext: Record<string, { header: string; icon: ReactNode; noticeTitle: string }> = {
+const structuredPageContext: Record<string, { header: string }> = {
   "Beta Programs": {
     header: "Programs",
-    icon: <FlaskConical />,
-    noticeTitle: "Beta program access",
   },
   Updates: {
     header: "Project Updates",
-    icon: <BookOpen />,
-    noticeTitle: "Updates available to you",
   },
   Users: {
     header: "User Directory",
-    icon: <Users />,
-    noticeTitle: "User access administration",
   },
   "Profile & Security": {
     header: "Account Settings",
-    icon: <User />,
-    noticeTitle: "Profile and security",
   },
   Notifications: {
     header: "Notification Center",
-    icon: <Bell />,
-    noticeTitle: "Account activity",
   },
 };
-function PageContext({ icon, noticeTitle }: { header: string; icon: ReactNode; noticeTitle: string }) {
-  return (
-    <div className="info-banner structured-page-notice">
-      {icon}
-      <span>
-        <strong>{noticeTitle}</strong>
-      </span>
-    </div>
-  );
-}
 function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNode }) {
   const context = structuredPageContext[title];
   return (
@@ -5130,7 +5104,6 @@ function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNo
         {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
         {!bar && !context && <div className="member-page-divider" aria-hidden="true" />}
       </div>
-      {context && <PageContext {...context} />}
     </>
   );
 }
