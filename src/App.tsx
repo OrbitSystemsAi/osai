@@ -1889,13 +1889,13 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
         <PageHead title="Project Directory" intro="" bar={(
           <div className="toolbar admin-project-toolbar industry-toolbar">
             <div className="admin-directory-tabs" aria-label="Project directory views">
+              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+              <span aria-hidden="true">/</span>
               <button className="active" type="button" onClick={() => openAdminDirectory("industries")}>Industry</button>
               <span aria-hidden="true">/</span>
               <button type="button" onClick={() => openAdminDirectory("categories")}>Category</button>
               <span aria-hidden="true">/</span>
               <button type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button>
-              <span aria-hidden="true">/</span>
-              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
             </div>
             <div className="admin-project-toolbar-actions">
               <button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}><Plus /> Add Project</button>
@@ -1916,10 +1916,10 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
         <PageHead title="Project Directory" intro="" bar={(
           <div className="toolbar admin-project-toolbar industry-toolbar">
             <div className="admin-directory-tabs" aria-label="Project directory views">
+              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button><span aria-hidden="true">/</span>
               <button type="button" onClick={() => openAdminDirectory("industries")}>Industry</button><span aria-hidden="true">/</span>
               <button className={selectedClassification.type === "category" ? "active" : ""} type="button" onClick={() => openAdminDirectory("categories")}>Category</button><span aria-hidden="true">/</span>
-              <button className={selectedClassification.type === "subcategory" ? "active" : ""} type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button><span aria-hidden="true">/</span>
-              <button type="button" onClick={() => openAdminDirectory("projects")}>Projects</button>
+              <button className={selectedClassification.type === "subcategory" ? "active" : ""} type="button" onClick={() => openAdminDirectory("subcategories")}>SubCategory</button>
             </div>
             <div className="admin-project-toolbar-actions"><button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}><Plus /> Add Project</button></div>
           </div>
@@ -1933,13 +1933,13 @@ function ProjectsPage({ isAdmin }: { isAdmin: boolean }) {
       <>
         <PageHead title="Project Directory" intro="" bar={<div className="toolbar admin-project-toolbar">
           <div className="admin-directory-tabs" aria-label="Project directory views">
+            <button className={adminDirectoryMode === "projects" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("projects")}>Projects</button>
+            <span aria-hidden="true">/</span>
             <button className={adminDirectoryMode === "industries" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("industries")}>Industry</button>
             <span aria-hidden="true">/</span>
             <button className={adminDirectoryMode === "categories" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("categories")}>Category</button>
             <span aria-hidden="true">/</span>
             <button className={adminDirectoryMode === "subcategories" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("subcategories")}>SubCategory</button>
-            <span aria-hidden="true">/</span>
-            <button className={adminDirectoryMode === "projects" ? "active" : ""} type="button" onClick={() => setAdminDirectoryMode("projects")}>Projects</button>
           </div>
           <div className="admin-project-toolbar-actions">
             <button className="admin-add-project" type="button" disabled={addingProject} onClick={() => void addBlankProject()}>
