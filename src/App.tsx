@@ -559,13 +559,13 @@ const dashboardSectionsByRole: Record<AccountRole, DashboardSection[]> = {
   client: ["portfolio", "timeline", "potential", "discovery"],
   member: ["portfolio", "timeline", "discovery"],
 };
-const dashboardSectionCopy: Record<DashboardSection, { title: string; copy: string }> = {
-  sales: { title: "Sales", copy: "Verified pipeline, conversion, forecast, and revenue visuals will appear here when sales data is connected." },
-  portfolio: { title: "Portfolio", copy: "Review project cost, access, invitations, and the projects currently available to you." },
-  timeline: { title: "Timeline", copy: "Track milestone status and overdue work across the projects you can access." },
-  marketing: { title: "Marketing", copy: "Review verified adoption signals entered for accessible projects." },
-  potential: { title: "Potential", copy: "Compare approved-user progress with the goals established for each project." },
-  discovery: { title: "Discovery", copy: "Verified problem, customer, evidence, and solution-validation visuals will appear here when discovery data is connected." },
+const dashboardSectionCopy: Record<DashboardSection, { title: string }> = {
+  sales: { title: "Sales" },
+  portfolio: { title: "Portfolio" },
+  timeline: { title: "Timeline" },
+  marketing: { title: "Marketing" },
+  potential: { title: "Potential" },
+  discovery: { title: "Discovery" },
 };
 
 function ProjectSnapshot({ project, available = false }: { project: DashboardProjectPreview; available?: boolean }) {
@@ -658,7 +658,6 @@ function Dashboard({ role }: { role: AccountRole }) {
         <LayoutDashboard />
         <span>
           <strong>{dashboardSectionCopy[activeSection].title}</strong>
-          <small>{dashboardSectionCopy[activeSection].copy}</small>
         </span>
       </div>
       {error ? <p className="dashboard-data-message error" role="alert">{error}</p> : null}
@@ -728,7 +727,6 @@ function Dashboard({ role }: { role: AccountRole }) {
         </section> : (
           <section className="dashboard-module dashboard-group-empty" aria-live="polite">
             <h2>{dashboardSectionCopy[activeSection].title} visuals</h2>
-            <p>{dashboardSectionCopy[activeSection].copy}</p>
           </section>
         )}
 
@@ -2293,7 +2291,6 @@ function AgreementsPage({ isAdmin }: { isAdmin: boolean }) {
   const isDemo = agreement?.environment === "demo";
   const completed = agreement?.completedAt ? new Intl.DateTimeFormat("en-US", { dateStyle: "long" }).format(new Date(agreement.completedAt)) : "—";
   const bannerTitle = isDemo ? (signed ? "General MNDA test completed" : "Complete the General MNDA test first") : signed ? "Your General MNDA is current" : agreement?.configured === false ? "DocuSign setup is required" : waiting ? "Your General MNDA signature is being verified" : "Complete your General MNDA first";
-  const bannerCopy = isDemo ? (signed ? "Project legal documents are now available for this test flow. This sandbox result does not grant real project access." : "Complete this non-binding DocuSign test before opening or downloading any project legal document.") : signed ? "OSai verified this completed envelope with DocuSign. You may now continue to project legal documents." : agreement?.configured === false ? "Add the DocuSign developer-account credentials to connect this page." : waiting ? "Return to DocuSign if needed, then refresh this status before continuing to another legal document." : "Review and sign the current General MNDA before continuing to any project legal document.";
   const canUseProjectLegalDocuments = isAdmin || signed;
   const selectedGroup = legalGroups.find((group) => group.id === selectedGroupId);
   const uploadLegalDocument = async () => {
@@ -2364,7 +2361,6 @@ function AgreementsPage({ isAdmin }: { isAdmin: boolean }) {
         <ShieldCheck />
         <span>
           <strong>{bannerTitle}</strong>
-          <small>{bannerCopy}</small>
         </span>
       </div>
       {isAdmin && (
@@ -5085,45 +5081,39 @@ function ProfilePage({ identity, role, onSaved }: { identity: MemberIdentity; ro
   );
 }
 
-const structuredPageContext: Record<string, { header: string; icon: ReactNode; noticeTitle: string; noticeCopy: string }> = {
+const structuredPageContext: Record<string, { header: string; icon: ReactNode; noticeTitle: string }> = {
   "Beta Programs": {
     header: "Programs",
     icon: <FlaskConical />,
     noticeTitle: "Beta program access",
-    noticeCopy: "Review invitations and participation information for beta programs available to you.",
   },
   Updates: {
     header: "Project Updates",
     icon: <BookOpen />,
     noticeTitle: "Updates available to you",
-    noticeCopy: "Review news and changes from projects and programs you can access.",
   },
   Users: {
     header: "User Directory",
     icon: <Users />,
     noticeTitle: "User access administration",
-    noticeCopy: "Review status, required legal documents, project collaboration, and administrator roles.",
   },
   "Profile & Security": {
     header: "Account Settings",
     icon: <User />,
     noticeTitle: "Profile and security",
-    noticeCopy: "Manage your member profile, sign-in details, and notification preferences.",
   },
   Notifications: {
     header: "Notification Center",
     icon: <Bell />,
     noticeTitle: "Account activity",
-    noticeCopy: "Access, agreement, and project activity that needs your attention appears below.",
   },
 };
-function PageContext({ icon, noticeTitle, noticeCopy }: { header: string; icon: ReactNode; noticeTitle: string; noticeCopy: string }) {
+function PageContext({ icon, noticeTitle }: { header: string; icon: ReactNode; noticeTitle: string }) {
   return (
     <div className="info-banner structured-page-notice">
       {icon}
       <span>
         <strong>{noticeTitle}</strong>
-        <small>{noticeCopy}</small>
       </span>
     </div>
   );
