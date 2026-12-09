@@ -545,6 +545,28 @@ type DashboardData = {
   generatedAt: string;
 };
 const emptyDashboardData: DashboardData = { currentProjects: [], availableProjects: [], pendingProjects: [], generatedAt: "" };
+type DashboardSection = "sales" | "portfolio" | "timeline" | "marketing" | "potential" | "discovery";
+const dashboardSections: Array<{ id: DashboardSection; label: string }> = [
+  { id: "sales", label: "Sales" },
+  { id: "portfolio", label: "Portfolio" },
+  { id: "timeline", label: "Timeline" },
+  { id: "marketing", label: "Marketing" },
+  { id: "potential", label: "Potential" },
+  { id: "discovery", label: "Discovery" },
+];
+const dashboardSectionsByRole: Record<AccountRole, DashboardSection[]> = {
+  admin: dashboardSections.map(({ id }) => id),
+  client: ["portfolio", "timeline", "potential", "discovery"],
+  member: ["portfolio", "timeline", "discovery"],
+};
+const dashboardSectionCopy: Record<DashboardSection, { title: string; copy: string }> = {
+  sales: { title: "Sales", copy: "Verified pipeline, conversion, forecast, and revenue visuals will appear here when sales data is connected." },
+  portfolio: { title: "Portfolio", copy: "Review project cost, access, invitations, and the projects currently available to you." },
+  timeline: { title: "Timeline", copy: "Track milestone status and overdue work across the projects you can access." },
+  marketing: { title: "Marketing", copy: "Review verified adoption signals entered for accessible projects." },
+  potential: { title: "Potential", copy: "Compare approved-user progress with the goals established for each project." },
+  discovery: { title: "Discovery", copy: "Verified problem, customer, evidence, and solution-validation visuals will appear here when discovery data is connected." },
+};
 
 function ProjectSnapshot({ project, available = false }: { project: DashboardProjectPreview; available?: boolean }) {
   const initials = project.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "OS";
@@ -564,10 +586,15 @@ function ProjectSnapshot({ project, available = false }: { project: DashboardPro
   );
 }
 
-function Dashboard() {
+function Dashboard({ role }: { role: AccountRole }) {
   const [data, setData] = useState<DashboardData>(emptyDashboardData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const visibleSections = dashboardSections.filter(({ id }) => dashboardSectionsByRole[role].includes(id));
+  const [activeSection, setActiveSection] = useState<DashboardSection>(visibleSections[0]?.id || "portfolio");
+  useEffect(() => {
+    setActiveSection(dashboardSectionsByRole[role][0] || "portfolio");
+  }, [role]);
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/dashboard", { signal: controller.signal })
@@ -609,21 +636,37 @@ function Dashboard() {
       <PageHead
         title="Dashboard"
         intro=""
-        bar={<div className="dashboard-page-header"><span>Overview</span></div>}
+        bar={(
+          <nav className="dashboard-page-header" aria-label="Dashboard visual groups">
+            {visibleSections.map((section, index) => (
+              <span key={section.id}>
+                {index > 0 ? <i aria-hidden="true">/</i> : null}
+                <button
+                  className={activeSection === section.id ? "active" : undefined}
+                  type="button"
+                  aria-pressed={activeSection === section.id}
+                  onClick={() => setActiveSection(section.id)}
+                >
+                  {section.label}
+                </button>
+              </span>
+            ))}
+          </nav>
+        )}
       />
       <div className="info-banner dashboard-notice">
         <LayoutDashboard />
         <span>
-          <strong>Dashboard overview</strong>
-          <small>Your project, invitation, and activity information is organized below.</small>
+          <strong>{dashboardSectionCopy[activeSection].title}</strong>
+          <small>{dashboardSectionCopy[activeSection].copy}</small>
         </span>
       </div>
       {error ? <p className="dashboard-data-message error" role="alert">{error}</p> : null}
       {loading ? <p className="dashboard-data-message" role="status">Loading your project data…</p> : null}
       <div className="modular-dashboard">
-        <section className="dashboard-module analytics-module" aria-label="Project analytics">
+        {(["portfolio", "timeline", "marketing", "potential"] as DashboardSection[]).includes(activeSection) ? <section className="dashboard-module analytics-module" aria-label={`${dashboardSectionCopy[activeSection].title} analytics`}>
           <div className="analytics-grid">
-            <article className="analytic analytic-line">
+            {activeSection === "portfolio" ? <article className="analytic analytic-line dashboard-analytic-wide">
               <header>
                 <h2>Cost vs budget</h2>
                 <strong>{totalBudget > 0 ? money(totalActual) : "Not entered"}</strong>
@@ -634,9 +677,9 @@ function Dashboard() {
                 <div><span>Actual</span><b>{totalBudget > 0 ? `${Math.round(budgetProgress)}%` : "—"}</b></div>
               </div>
               <p className="dashboard-billable-hours"><span>Billable hours</span><strong>{totalBillableHours > 0 ? totalBillableHours.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "Not entered"}</strong></p>
-            </article>
+            </article> : null}
 
-            <article className="analytic analytic-bars">
+            {activeSection === "marketing" ? <article className="analytic analytic-bars dashboard-analytic-wide">
               <header>
                 <h2>Adoption by project</h2>
                 <strong>{adoptionProjects.length ? `${Math.round(adoptionProjects.reduce((sum, project) => sum + project.adoption_rate, 0) / adoptionProjects.length)}%` : "Not entered"}</strong>
@@ -646,9 +689,9 @@ function Dashboard() {
                 {adoptionProjects.slice(0, 5).map((project) => <span key={project.id}><i style={{ height: `${Math.max(4, project.adoption_rate)}%` }} /><small>{project.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 3).toUpperCase()}</small><b>{project.adoption_rate}%</b></span>)}
                 {!adoptionProjects.length ? <p>No adoption data</p> : null}
               </div>
-            </article>
+            </article> : null}
 
-            <article className="analytic analytic-donut">
+            {activeSection === "timeline" ? <article className="analytic analytic-donut dashboard-analytic-wide">
               <header>
                 <h2>Milestone status</h2>
                 <strong>{milestoneTotal || "Not entered"}</strong>
@@ -667,9 +710,9 @@ function Dashboard() {
                   <li><i className="slate" />Planned <b>{milestoneCounts.planned}</b></li>
                 </ul>
               </div>
-            </article>
+            </article> : null}
 
-            <article className="analytic analytic-allocation">
+            {activeSection === "potential" ? <article className="analytic analytic-allocation">
               <header>
                 <h2>User-goal progress</h2>
                 <strong>{goalProjects.length ? `${goalProjects.reduce((sum, project) => sum + project.user_actual, 0)} / ${goalProjects.reduce((sum, project) => sum + project.user_goal, 0)}` : "Not entered"}</strong>
@@ -679,12 +722,17 @@ function Dashboard() {
                 {goalProjects.slice(0, 6).map((project) => <span key={project.id}><small>{project.name}</small><b>{project.user_actual} / {project.user_goal}</b><i><em style={{ width: `${Math.min(100, (project.user_actual / project.user_goal) * 100)}%` }} /></i></span>)}
                 {!goalProjects.length ? <p>No user goals entered</p> : null}
               </div>
-            </article>
+            </article> : null}
           </div>
           <p className="forecast-note">Values are limited to projects you can access and reflect the latest administrator-entered or membership-derived data.</p>
-        </section>
+        </section> : (
+          <section className="dashboard-module dashboard-group-empty" aria-live="polite">
+            <h2>{dashboardSectionCopy[activeSection].title} visuals</h2>
+            <p>{dashboardSectionCopy[activeSection].copy}</p>
+          </section>
+        )}
 
-        {urgentItems.length > 0 && (
+        {activeSection === "timeline" && urgentItems.length > 0 && (
           <section className="dashboard-module action-module urgent-module">
             <SectionHead title="Urgent" />
             {urgentItems.map((item) => (
@@ -699,7 +747,7 @@ function Dashboard() {
           </section>
         )}
 
-        <section className="dashboard-module invitation-module" aria-labelledby="invitations-title">
+        {activeSection === "portfolio" ? <section className="dashboard-module invitation-module" aria-labelledby="invitations-title">
           <div className="module-heading compact">
             <span className="module-icon orange">
               <Mail />
@@ -710,9 +758,9 @@ function Dashboard() {
             </div>
           </div>
           <p className="dashboard-empty-row">No active invitations.</p>
-        </section>
+        </section> : null}
 
-        {data.pendingProjects.length > 0 && (
+        {activeSection === "portfolio" && data.pendingProjects.length > 0 && (
           <section className="dashboard-module action-module pending-module">
             <div className="module-heading compact">
               <span className="module-icon blue">
@@ -735,7 +783,7 @@ function Dashboard() {
           </section>
         )}
 
-        <section className="dashboard-module projects-module">
+        {activeSection === "portfolio" ? <section className="dashboard-module projects-module">
           <SectionHead title="Current Projects" action="View all projects" to="/member/projects" />
           <div className="snapshot-grid">
             {currentProjects.map((project) => (
@@ -743,8 +791,8 @@ function Dashboard() {
             ))}
             {!currentProjects.length && !loading ? <p className="dashboard-empty-row">No current projects.</p> : null}
           </div>
-        </section>
-        <section className="dashboard-module projects-module">
+        </section> : null}
+        {activeSection === "portfolio" ? <section className="dashboard-module projects-module">
           <SectionHead title="Available Projects" action="Explore projects" to="/member/projects" />
           <div className="snapshot-grid">
             {availableProjects.map((project) => (
@@ -752,7 +800,7 @@ function Dashboard() {
             ))}
             {!availableProjects.length && !loading ? <p className="dashboard-empty-row">No additional projects are currently available.</p> : null}
           </div>
-        </section>
+        </section> : null}
       </div>
     </>
   );
@@ -5403,7 +5451,7 @@ function MemberHub() {
   const screens: Record<string, ReactNode> = {
     pulse: <PulsePage onCreatePost={() => navigate("pulse-editor")} />,
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
-    dashboard: <Dashboard />,
+    dashboard: <Dashboard role={role} />,
     projects: <ProjectsPage isAdmin={role === "admin"} />,
     legal: <AgreementsPage isAdmin={role === "admin"} />,
     "beta-programs": <BetaPage />,
@@ -5498,7 +5546,7 @@ function MemberHub() {
               <AdminHeaderNav active={page} onNavigate={navigate} />
             </div>
           )}
-          {screens[page] || <Dashboard />}
+          {screens[page] || <Dashboard role={role} />}
         </main>
       </div>
       {navOpen && <button className="nav-scrim" onClick={() => setNavOpen(false)} aria-label="Close navigation" />}

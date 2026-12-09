@@ -469,6 +469,11 @@ body.modal-open { overflow:hidden; }
 .admin-page-header>.admin-header-nav { margin-bottom:0; }
 .projects-content .toolbar { box-shadow:inset 0 -1px #d4dde2; }
 .dashboard-page-header { min-height:43px;display:flex;align-items:center;padding:0;color:#0c1b2a;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 -1px #d4dde2;margin-bottom:24px; }
+.dashboard-page-header>span{height:43px;display:flex;align-items:center;flex:none}
+.dashboard-page-header i{margin:0 13px;color:#8a99a5;font-style:normal}
+.dashboard-page-header button{height:43px;padding:0;border:0;background:transparent;color:#687a89;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+.dashboard-page-header button:hover,.dashboard-page-header button:focus-visible{color:#ff7a00;outline:0}
+.dashboard-page-header button.active{color:#ff7a00}
 .dashboard-notice { margin-bottom:30px; }
 .structured-page-header { min-height:43px;display:flex;align-items:center;padding:0;color:#0c1b2a;font:500 14px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 -1px #d4dde2;margin-bottom:24px; }
 .structured-page-notice { margin-bottom:30px; }
@@ -619,6 +624,10 @@ body.modal-open { overflow:hidden; }
 .dashboard-billable-hours strong{color:#071d3a;font-size:16px}
 .dashboard-chart-empty{display:grid;place-items:center;color:#7a8994}
 .dashboard-chart-empty p,.dashboard-empty-row,.dashboard-data-message{margin:0;color:#6b7d89;font:500 13px/1.6 Manrope,sans-serif}
+.dashboard-analytic-wide{grid-column:1/-1}
+.dashboard-group-empty{grid-column:1/-1;min-height:230px;padding:42px 0;border-top:1px solid #d4dde2;border-bottom:1px solid #d4dde2}
+.dashboard-group-empty h2{margin:0 0 10px;color:#0c1b2a;font-size:24px}
+.dashboard-group-empty p{max-width:680px;margin:0;color:#607084;font-size:14px;line-height:1.7}
 .dashboard-data-message{margin:0 0 24px}
 .dashboard-data-message.error{color:#a33131}
 .snapshot-grid>.dashboard-empty-row{grid-column:1/-1;padding:18px 0}
@@ -632,6 +641,7 @@ body.modal-open { overflow:hidden; }
 .project-analytics-editor label>small{font-weight:500}
 .project-analytics-editor>button{width:max-content;padding:13px 18px;border:0;background:#0b7c85;color:#fff;font:800 12px Manrope,sans-serif;cursor:pointer}
 @media(max-width:780px){.project-analytics-editor>div{grid-template-columns:1fr}}
+@media(max-width:780px){.dashboard-page-header{overflow-x:auto;scrollbar-width:none}.dashboard-page-header::-webkit-scrollbar{display:none}.dashboard-page-header i{margin:0 10px}.dashboard-page-header button{font-size:13px}}
 
 /* Profile identity and server-derived clearance. */
 .avatar-editor{gap:18px}
