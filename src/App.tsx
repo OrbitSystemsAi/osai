@@ -838,7 +838,6 @@ function UserPostingEditor({ onBack, contributorName }: { onBack: () => void; co
       <div className="member-page-freeze posting-editor-freeze">
         <div className="posting-editor-title">
           <h1>User Posting Editor</h1>
-          <p>Compose an OSai story, save it locally, and explicitly submit the validated version to ONN.</p>
         </div>
         <header className="posting-editor-header">
           <button type="button" onClick={onBack}><ArrowLeft /> Back to The Pulse</button>
@@ -5081,14 +5080,13 @@ function PageContext({ icon, noticeTitle, noticeCopy }: { header: string; icon: 
     </div>
   );
 }
-function PageHead({ title, intro, bar }: { title: string; intro: string; bar?: ReactNode }) {
+function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNode }) {
   const context = structuredPageContext[title];
   return (
     <>
       <div className="member-page-freeze">
         <header className="member-page-head">
           <h1>{title}</h1>
-          {intro && !context && <p>{intro}</p>}
         </header>
         {bar}
         {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
