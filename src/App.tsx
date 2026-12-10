@@ -3171,11 +3171,116 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
 
 const cleanProspectForm = (form: ProspectFormData) => ({ ...form, tools: form.tools.filter((tool) => tool.name.trim()) });
 
+type ProspectView = "directory" | "pipeline" | "tasks" | "calendar";
+const prospectViews: Array<{ id: ProspectView; label: string }> = [
+  { id: "directory", label: "Directory" },
+  { id: "pipeline", label: "Pipeline" },
+  { id: "tasks", label: "Tasks" },
+  { id: "calendar", label: "Calendar" },
+];
+const prospectPipelineStages: Array<{ label: string; statuses: AdminProspect["status"][] }> = [
+  { label: "Discovery", statuses: ["new", "contacted", "discovery"] },
+  { label: "Qualification", statuses: ["qualified", "qualification"] },
+  { label: "Solution", statuses: ["solution"] },
+  { label: "Proposal", statuses: ["proposal"] },
+  { label: "Negotiation", statuses: ["negotiation"] },
+  { label: "Closed", statuses: ["won", "lost", "closed"] },
+];
+const parseProspectTimeline = (value: string) => {
+  const normalized = value.trim();
+  if (!normalized) return null;
+  const timestamp = Date.parse(normalized);
+  return Number.isNaN(timestamp) ? null : new Date(timestamp);
+};
+
+function ProspectPipeline({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+  return (
+    <div className="prospect-pipeline" aria-label="Prospect pipeline">
+      {prospectPipelineStages.map((stage) => {
+        const stageProspects = prospects.filter((prospect) => stage.statuses.includes(prospect.status));
+        return (
+          <section className="prospect-pipeline-stage" key={stage.label}>
+            <header><strong>{stage.label}</strong><span>{stageProspects.length}</span></header>
+            <div>
+              {stageProspects.map((prospect) => (
+                <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>
+                  <strong>{prospect.display_name}</strong>
+                  <span>{prospect.company_name || "Independent prospect"}</span>
+                  {prospect.next_step && <small>{prospect.next_step}</small>}
+                </button>
+              ))}
+              {!stageProspects.length && <p>No prospects</p>}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProspectTasks({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+  const tasks = prospects.filter((prospect) => prospect.next_step.trim());
+  return (
+    <div className="prospect-task-list" aria-label="Prospect tasks">
+      <div className="prospect-task-head"><span>Prospect</span><span>Next step</span><span>Target timeline</span></div>
+      {tasks.map((prospect) => (
+        <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>
+          <span><strong>{prospect.display_name}</strong><small>{prospect.company_name || "Independent prospect"}</small></span>
+          <span>{prospect.next_step}</span>
+          <time>{prospect.target_timeline || "Not scheduled"}</time>
+        </button>
+      ))}
+      {!tasks.length && <p className="project-directory-empty">No next steps have been added.</p>}
+    </div>
+  );
+}
+
+function ProspectCalendar({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+  const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1); });
+  const scheduled = prospects.map((prospect) => ({ prospect, date: parseProspectTimeline(prospect.target_timeline) })).filter((item): item is { prospect: AdminProspect; date: Date } => Boolean(item.date));
+  const unscheduled = prospects.filter((prospect) => prospect.next_step.trim() && !parseProspectTimeline(prospect.target_timeline));
+  const startOffset = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+  const dayCount = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((startOffset + dayCount) / 7) * 7 }, (_, index) => index - startOffset + 1);
+  const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(month);
+  return (
+    <div className="prospect-calendar" aria-label="Prospect calendar">
+      <div className="prospect-calendar-controls">
+        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ArrowLeft /></button>
+        <strong>{monthLabel}</strong>
+        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ArrowRight /></button>
+      </div>
+      <div className="prospect-calendar-grid">
+        {(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const).map((day) => <strong className="prospect-calendar-weekday" key={day}>{day}</strong>)}
+        {cells.map((day, index) => {
+          const entries = day > 0 && day <= dayCount ? scheduled.filter(({ date }) => date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth() && date.getDate() === day) : [];
+          return (
+            <div className={`prospect-calendar-day${day < 1 || day > dayCount ? " is-outside" : ""}`} key={`${day}-${index}`}>
+              {day > 0 && day <= dayCount && <span>{day}</span>}
+              {entries.map(({ prospect }) => <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>{prospect.display_name}</button>)}
+            </div>
+          );
+        })}
+      </div>
+      {unscheduled.length > 0 && (
+        <section className="prospect-calendar-unscheduled">
+          <h2>Unscheduled</h2>
+          {unscheduled.map((prospect) => <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}><strong>{prospect.display_name}</strong><span>{prospect.next_step}</span><small>{prospect.target_timeline || "No target timeline"}</small></button>)}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }) {
   const [prospects, setProspects] = useState<AdminProspect[]>([]);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [activeView, setActiveView] = useState<ProspectView>(() => {
+    const requested = new URLSearchParams(window.location.search).get("view");
+    return prospectViews.some(({ id }) => id === requested) ? requested as ProspectView : "directory";
+  });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("Loading prospects…");
   const [form, setForm] = useState<ProspectFormData>(emptyProspectForm);
@@ -3190,6 +3295,21 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
     }
   };
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const syncView = () => {
+      const requested = new URLSearchParams(window.location.search).get("view");
+      setActiveView(prospectViews.some(({ id }) => id === requested) ? requested as ProspectView : "directory");
+    };
+    window.addEventListener("popstate", syncView);
+    return () => window.removeEventListener("popstate", syncView);
+  }, []);
+  const selectView = (view: ProspectView) => {
+    const url = new URL(window.location.href);
+    if (view === "directory") url.searchParams.delete("view");
+    else url.searchParams.set("view", view);
+    window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    setActiveView(view);
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
@@ -3212,7 +3332,14 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
     <>
       <PageHead title="Prospects" intro="" bar={(
         <div className="toolbar admin-project-toolbar prospects-toolbar">
-          <span className="admin-project-toolbar-title">Prospect Directory</span>
+          <nav className="prospect-view-tabs" aria-label="Prospect views">
+            {prospectViews.map(({ id, label }, index) => (
+              <span key={id}>
+                {index > 0 && <i aria-hidden="true">/</i>}
+                <button className={activeView === id ? "active" : undefined} type="button" aria-current={activeView === id ? "page" : undefined} onClick={() => selectView(id)}>{label}</button>
+              </span>
+            ))}
+          </nav>
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
@@ -3265,26 +3392,29 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
-      <div className="prospect-tiles" aria-label="Prospects">
-        {visibleProspects.map((prospect, index) => {
-          const initials = prospect.display_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-          return (
-            <article className="prospect-tile" key={prospect.id}>
-              <button type="button" onClick={() => onOpen(prospect.id)} aria-label={`Edit ${prospect.display_name}`}>
-                <div className={`prospect-tile-art prospect-tone-${index % 4}`}><span>{initials || "P"}</span></div>
-                <div className="prospect-tile-copy">
-                  <strong>{prospect.display_name}</strong>
-                  <small>{prospect.company_name || "Independent prospect"}</small>
-                  {prospect.email && <span>{prospect.email}</span>}
-                  {prospect.phone && <span>{prospect.phone}</span>}
-                  {prospect.website_url && <span>{prospect.website_url}</span>}
-                </div>
-              </button>
-            </article>
-          );
-        })}
-        {!message && !visibleProspects.length && <p className="project-directory-empty">No prospects{searchQuery ? ` match “${searchQuery}”` : " found"}.</p>}
-      </div>
+      {activeView === "directory" && <div className="prospect-tiles" aria-label="Prospects">
+          {visibleProspects.map((prospect, index) => {
+            const initials = prospect.display_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+            return (
+              <article className="prospect-tile" key={prospect.id}>
+                <button type="button" onClick={() => onOpen(prospect.id)} aria-label={`Edit ${prospect.display_name}`}>
+                  <div className={`prospect-tile-art prospect-tone-${index % 4}`}><span>{initials || "P"}</span></div>
+                  <div className="prospect-tile-copy">
+                    <strong>{prospect.display_name}</strong>
+                    <small>{prospect.company_name || "Independent prospect"}</small>
+                    {prospect.email && <span>{prospect.email}</span>}
+                    {prospect.phone && <span>{prospect.phone}</span>}
+                    {prospect.website_url && <span>{prospect.website_url}</span>}
+                  </div>
+                </button>
+              </article>
+            );
+          })}
+          {!message && !visibleProspects.length && <p className="project-directory-empty">No prospects{searchQuery ? ` match “${searchQuery}”` : " found"}.</p>}
+        </div>}
+      {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "tasks" && <ProspectTasks prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>
   );
 }
