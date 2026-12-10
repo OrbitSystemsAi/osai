@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, C
 import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
+import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -3031,14 +3032,9 @@ type AdminProspect = {
   tiktok_url: string;
   tools: ProspectToolAssignment[];
   status: "new" | "contacted" | "qualified" | "closed" | "discovery" | "qualification" | "solution" | "proposal" | "negotiation" | "won" | "lost";
-  engagements: number;
-  positive_tones: number;
-  neutral_tones: number;
-  negative_tones: number;
-  client_ideas: number;
-  osai_ideas: number;
-  client_projects: number;
-  osai_projects: number;
+  engagement_entries: ProspectScoreEntry[];
+  idea_entries: ProspectScoreEntry[];
+  project_entries: ProspectScoreEntry[];
   problem_statement: string;
   desired_outcomes: string;
   proposed_solution: string;
@@ -3069,14 +3065,9 @@ type ProspectFormData = {
   tiktokUrl: string;
   tools: ProspectToolAssignment[];
   status: AdminProspect["status"];
-  engagements: number;
-  positiveTones: number;
-  neutralTones: number;
-  negativeTones: number;
-  clientIdeas: number;
-  osaiIdeas: number;
-  clientProjects: number;
-  osaiProjects: number;
+  engagementEntries: ProspectScoreEntry[];
+  ideaEntries: ProspectScoreEntry[];
+  projectEntries: ProspectScoreEntry[];
   problemStatement: string;
   desiredOutcomes: string;
   proposedSolution: string;
@@ -3090,8 +3081,8 @@ type ProspectFormData = {
 const emptyProspectForm = (): ProspectFormData => ({
   displayName: "", contactTitle: "", companyName: "", email: "", businessEmail: "", phone: "", businessPhone: "",
   industry: "", websiteUrl: "", facebookUrl: "", instagramUrl: "", linkedinUrl: "", xUrl: "", youtubeUrl: "", tiktokUrl: "", tools: [],
-  status: "discovery", engagements: 0, positiveTones: 0, neutralTones: 0, negativeTones: 0,
-  clientIdeas: 0, osaiIdeas: 0, clientProjects: 0, osaiProjects: 0, problemStatement: "", desiredOutcomes: "", proposedSolution: "", ideas: "",
+  status: "discovery", engagementEntries: [], ideaEntries: [], projectEntries: [],
+  problemStatement: "", desiredOutcomes: "", proposedSolution: "", ideas: "",
   decisionProcess: "", budgetRange: "", targetTimeline: "", nextStep: "", notes: "",
 });
 const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
@@ -3099,9 +3090,8 @@ const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   email: prospect.email, businessEmail: prospect.business_email, phone: normalizeUsPhone(prospect.phone) ?? prospect.phone, businessPhone: normalizeUsPhone(prospect.business_phone) ?? prospect.business_phone,
   industry: prospect.industry || "", websiteUrl: prospect.website_url, facebookUrl: prospect.facebook_url || "", instagramUrl: prospect.instagram_url || "",
   linkedinUrl: prospect.linkedin_url || "", xUrl: prospect.x_url || "", youtubeUrl: prospect.youtube_url || "", tiktokUrl: prospect.tiktok_url || "",
-  tools: prospect.tools || [], status: prospect.status, engagements: prospect.engagements || 0,
-  positiveTones: prospect.positive_tones || 0, neutralTones: prospect.neutral_tones || 0, negativeTones: prospect.negative_tones || 0,
-  clientIdeas: prospect.client_ideas || 0, osaiIdeas: prospect.osai_ideas || 0, clientProjects: prospect.client_projects || 0, osaiProjects: prospect.osai_projects || 0,
+  tools: prospect.tools || [], status: prospect.status,
+  engagementEntries: prospect.engagement_entries || [], ideaEntries: prospect.idea_entries || [], projectEntries: prospect.project_entries || [],
   problemStatement: prospect.problem_statement,
   desiredOutcomes: prospect.desired_outcomes, proposedSolution: prospect.proposed_solution, ideas: prospect.ideas,
   decisionProcess: prospect.decision_process, budgetRange: prospect.budget_range, targetTimeline: prospect.target_timeline,
@@ -3189,7 +3179,33 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
   );
 }
 
-const cleanProspectForm = (form: ProspectFormData) => ({ ...form, tools: form.tools.filter((tool) => tool.name.trim()) });
+function ProspectScoreEditor({ title, singular, value, onChange }: { title: string; singular: string; value: ProspectScoreEntry[]; onChange: (entries: ProspectScoreEntry[]) => void }) {
+  const update = (id: string, next: Partial<ProspectScoreEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
+  const add = () => onChange([...value, { id: crypto.randomUUID(), label: "", tone: 0 }]);
+  return (
+    <fieldset className="prospect-score-editor">
+      <legend>{title}</legend>
+      <div className="prospect-score-rows">
+        {value.map((entry, index) => (
+          <div className="prospect-score-row" key={entry.id}>
+            <label>{singular}<input maxLength={500} placeholder={`Describe ${singular.toLowerCase()} ${index + 1}`} value={entry.label} onChange={(event) => update(entry.id, { label: event.target.value })} /></label>
+            <label>Tone<select aria-label={`${singular} ${index + 1} tone`} value={entry.tone} onChange={(event) => update(entry.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+            <button type="button" aria-label={`Delete ${singular.toLowerCase()} ${index + 1}`} onClick={() => onChange(value.filter((item) => item.id !== entry.id))}><Trash2 /></button>
+          </div>
+        ))}
+      </div>
+      <button className="prospect-add-tool" type="button" onClick={add}><Plus /> Add {singular}</button>
+    </fieldset>
+  );
+}
+
+const cleanProspectForm = (form: ProspectFormData) => ({
+  ...form,
+  tools: form.tools.filter((tool) => tool.name.trim()),
+  engagementEntries: form.engagementEntries.filter((entry) => entry.label.trim()),
+  ideaEntries: form.ideaEntries.filter((entry) => entry.label.trim()),
+  projectEntries: form.projectEntries.filter((entry) => entry.label.trim()),
+});
 
 type ProspectView = "directory" | "pipeline" | "tasks" | "calendar";
 const prospectViews: Array<{ id: ProspectView; label: string }> = [
@@ -3198,13 +3214,13 @@ const prospectViews: Array<{ id: ProspectView; label: string }> = [
   { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
 ];
-const prospectPipelineStages: Array<{ label: string; statuses: AdminProspect["status"][] }> = [
-  { label: "Discovery", statuses: ["new", "contacted", "discovery"] },
-  { label: "Qualification", statuses: ["qualified", "qualification"] },
-  { label: "Solution", statuses: ["solution"] },
-  { label: "Proposal", statuses: ["proposal"] },
-  { label: "Negotiation", statuses: ["negotiation"] },
-  { label: "Closed", statuses: ["won", "lost", "closed"] },
+const prospectPipelineStages: Array<{ label: string; status: AdminProspect["status"]; statuses: AdminProspect["status"][] }> = [
+  { label: "Discovery", status: "discovery", statuses: ["new", "contacted", "discovery"] },
+  { label: "Qualification", status: "qualification", statuses: ["qualified", "qualification"] },
+  { label: "Solution", status: "solution", statuses: ["solution"] },
+  { label: "Proposal", status: "proposal", statuses: ["proposal"] },
+  { label: "Negotiation", status: "negotiation", statuses: ["negotiation"] },
+  { label: "Closed", status: "won", statuses: ["won", "lost", "closed"] },
 ];
 const parseProspectTimeline = (value: string) => {
   const normalized = value.trim();
@@ -3213,21 +3229,26 @@ const parseProspectTimeline = (value: string) => {
   return Number.isNaN(timestamp) ? null : new Date(timestamp);
 };
 
-function ProspectPipeline({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onMove: (prospectId: string, status: AdminProspect["status"]) => Promise<void> }) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropStatus, setDropStatus] = useState<AdminProspect["status"] | null>(null);
   return (
     <div className="prospect-pipeline" aria-label="Prospect pipeline">
       {prospectPipelineStages.map((stage) => {
         const stageProspects = prospects.filter((prospect) => stage.statuses.includes(prospect.status));
         return (
-          <section className="prospect-pipeline-stage" key={stage.label}>
+          <section className={`prospect-pipeline-stage${dropStatus === stage.status ? " is-drop-target" : ""}`} key={stage.label} onDragEnter={(event) => { event.preventDefault(); setDropStatus(stage.status); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStatus(null); }} onDrop={(event) => { event.preventDefault(); const prospectId = event.dataTransfer.getData("text/plain") || draggingId; setDropStatus(null); setDraggingId(null); if (prospectId) void onMove(prospectId, stage.status); }}>
             <header><strong>{stage.label}</strong><span>{stageProspects.length}</span></header>
             <div>
               {stageProspects.map((prospect) => (
-                <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>
-                  <strong>{prospect.display_name}</strong>
-                  <span>{prospect.company_name || "Independent prospect"}</span>
-                  {prospect.next_step && <small>{prospect.next_step}</small>}
-                </button>
+                <article className={draggingId === prospect.id ? "is-dragging" : undefined} draggable key={prospect.id} onDragStart={(event) => { setDraggingId(prospect.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", prospect.id); }} onDragEnd={() => { setDraggingId(null); setDropStatus(null); }}>
+                  <button type="button" onClick={() => onOpen(prospect.id)}>
+                    <strong>{prospect.display_name}</strong>
+                    <span>{prospect.company_name || "Independent prospect"}</span>
+                    {prospect.next_step && <small>{prospect.next_step}</small>}
+                  </button>
+                  <label><select aria-label={`Move ${prospect.display_name} to stage`} value={prospectPipelineStages.find((item) => item.statuses.includes(prospect.status))?.status || "discovery"} onChange={(event) => void onMove(prospect.id, event.target.value as AdminProspect["status"])}>{prospectPipelineStages.map((item) => <option value={item.status} key={item.status}>{item.label}</option>)}</select></label>
+                </article>
               ))}
               {!stageProspects.length && <p>No prospects</p>}
             </div>
@@ -3293,20 +3314,19 @@ function ProspectCalendar({ prospects, onOpen }: { prospects: AdminProspect[]; o
 }
 
 type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage" | "created" | "updated";
+const prospectScoreEntries = (prospect: AdminProspect) => [...prospect.engagement_entries, ...prospect.idea_entries, ...prospect.project_entries];
 const prospectToneAverage = (prospect: AdminProspect) => {
-  const total = prospect.positive_tones + prospect.neutral_tones + prospect.negative_tones;
-  return total ? ((prospect.positive_tones * 3) + (prospect.neutral_tones * 2) + prospect.negative_tones) / total : 0;
+  const entries = prospectScoreEntries(prospect);
+  return entries.length ? entries.reduce((total, entry) => total + entry.tone, 0) / entries.length : 0;
 };
-const prospectIdeaScore = (prospect: AdminProspect) => (prospect.client_ideas * 2) + prospect.osai_ideas;
-const prospectProjectScore = (prospect: AdminProspect) => (prospect.client_projects * 6) + (prospect.osai_projects * 3);
-const prospectWeight = (prospect: AdminProspect) => prospect.engagements + prospectToneAverage(prospect) + prospectIdeaScore(prospect) + prospectProjectScore(prospect);
+const prospectWeight = (prospect: AdminProspect) => prospectScoreEntries(prospect).length + prospectToneAverage(prospect);
 const formatScore = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 const prospectSortValue = (prospect: AdminProspect, key: ProspectSortKey): string | number => {
   if (key === "weight") return prospectWeight(prospect);
-  if (key === "engagements") return prospect.engagements || 0;
+  if (key === "engagements") return prospect.engagement_entries.length;
   if (key === "tone") return prospectToneAverage(prospect);
-  if (key === "idea") return prospectIdeaScore(prospect);
-  if (key === "project") return prospectProjectScore(prospect);
+  if (key === "idea") return prospect.idea_entries.length;
+  if (key === "project") return prospect.project_entries.length;
   if (key === "name") return prospect.display_name;
   if (key === "organization") return prospect.company_name;
   if (key === "phone") return prospect.business_phone || prospect.phone;
@@ -3337,11 +3357,11 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
   const columnHelp: Partial<Record<ProspectSortKey, string>> = {
-    weight: "Weight = Ngage + average Tone + Idea score + Project score",
+    weight: "Weight = total Engagement, Idea, and Project count + the average Tone",
     engagements: "Ngage is the number of prospect engagements",
-    tone: "Tone is the 1–3 average of negative, neutral, and positive engagement tones",
-    idea: "Idea score: client-initiated ideas are 2 points; OSai-initiated ideas are 1 point",
-    project: "Project score: client-initiated projects are 6 points; OSai-initiated projects are 3 points",
+    tone: "Tone is the average of all thumbs up (+1), neutral (0), and thumbs down (−1) entries",
+    idea: "Idea is the number of ideas listed for this prospect",
+    project: "Project is the number of projects listed for this prospect",
   };
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
@@ -3354,10 +3374,10 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
           const opportunity = prospect.desired_outcomes || prospect.ideas || prospect.problem_statement;
           return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
             <td><strong>{formatScore(prospectWeight(prospect))}</strong></td>
-            <td>{prospect.engagements || 0}</td>
+            <td>{prospect.engagement_entries.length}</td>
             <td>{formatScore(prospectToneAverage(prospect))}</td>
-            <td>{prospectIdeaScore(prospect)}</td>
-            <td>{prospectProjectScore(prospect)}</td>
+            <td>{prospect.idea_entries.length}</td>
+            <td>{prospect.project_entries.length}</td>
             <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td>{prospect.company_name || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td>
             <td title={opportunity}>{opportunity || "—"}</td><td>{prospect.status}</td>
@@ -3425,6 +3445,19 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
       setSaving(false);
     }
   };
+  const moveProspect = async (prospectId: string, status: AdminProspect["status"]) => {
+    const previous = prospects.find((prospect) => prospect.id === prospectId);
+    if (!previous || previous.status === status) return;
+    setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, status, updated_at: new Date().toISOString() } : prospect));
+    setMessage("");
+    try {
+      const data = await adminRequest(`/api/admin/prospects/${prospectId}`, { method: "PATCH", body: JSON.stringify({ stageOnly: true, status }) });
+      setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, status: data.prospect.status, updated_at: data.prospect.updated_at } : prospect));
+    } catch (error) {
+      setProspects((current) => current.map((prospect) => prospect.id === prospectId ? previous : prospect));
+      setMessage(error instanceof Error ? error.message : "Could not move the prospect.");
+    }
+  };
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleProspects = prospects.filter((prospect) => !normalizedQuery || [prospect.display_name, prospect.contact_title, prospect.company_name, prospect.industry, prospect.email, prospect.business_email, prospect.phone, prospect.business_phone, prospect.website_url, prospect.facebook_url, prospect.instagram_url, prospect.linkedin_url, prospect.x_url, prospect.youtube_url, prospect.tiktok_url, prospect.status, prospect.problem_statement, prospect.desired_outcomes, prospect.proposed_solution, prospect.ideas, prospect.next_step, prospect.notes].join(" ").toLowerCase().includes(normalizedQuery));
   return (
@@ -3475,16 +3508,6 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           <fieldset>
             <legend>Sales Funnel &amp; Discovery</legend>
             <div className="prospect-funnel-stage"><span>Starting stage</span><strong>Discovery</strong></div>
-            <div className="prospect-form-grid prospect-stage-row">
-              <label>Ngage<input type="number" min="0" max="10000" value={form.engagements} onChange={(event) => setForm({ ...form, engagements: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Positive tones<input type="number" min="0" max="10000" value={form.positiveTones} onChange={(event) => setForm({ ...form, positiveTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Neutral tones<input type="number" min="0" max="10000" value={form.neutralTones} onChange={(event) => setForm({ ...form, neutralTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Negative tones<input type="number" min="0" max="10000" value={form.negativeTones} onChange={(event) => setForm({ ...form, negativeTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Client ideas<input type="number" min="0" max="10000" value={form.clientIdeas} onChange={(event) => setForm({ ...form, clientIdeas: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>OSai ideas<input type="number" min="0" max="10000" value={form.osaiIdeas} onChange={(event) => setForm({ ...form, osaiIdeas: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Client projects<input type="number" min="0" max="10000" value={form.clientProjects} onChange={(event) => setForm({ ...form, clientProjects: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>OSai projects<input type="number" min="0" max="10000" value={form.osaiProjects} onChange={(event) => setForm({ ...form, osaiProjects: Math.max(0, Number(event.target.value) || 0) })} /></label>
-            </div>
             <div className="prospect-discovery-grid">
               <label>Problem to solve<textarea maxLength={4000} rows={4} value={form.problemStatement} onChange={(event) => setForm({ ...form, problemStatement: event.target.value })} /></label>
               <label>Desired outcomes<textarea maxLength={4000} rows={4} value={form.desiredOutcomes} onChange={(event) => setForm({ ...form, desiredOutcomes: event.target.value })} /></label>
@@ -3497,12 +3520,15 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={4} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
+          <ProspectScoreEditor title="Engagements" singular="Engagement" value={form.engagementEntries} onChange={(engagementEntries) => setForm({ ...form, engagementEntries })} />
+          <ProspectScoreEditor title="Ideas" singular="Idea" value={form.ideaEntries} onChange={(ideaEntries) => setForm({ ...form, ideaEntries })} />
+          <ProspectScoreEditor title="Projects" singular="Project" value={form.projectEntries} onChange={(projectEntries) => setForm({ ...form, projectEntries })} />
           <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Prospect"}</button></div>
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
-      {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
       {activeView === "tasks" && <ProspectTasks prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>
@@ -3586,14 +3612,6 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
             <legend>Sales Funnel &amp; Discovery</legend>
             <div className="prospect-form-grid prospect-stage-row">
               <label>Funnel stage<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as AdminProspect["status"] })}><option value="discovery">Discovery</option><option value="qualification">Qualification</option><option value="solution">Solution</option><option value="proposal">Proposal</option><option value="negotiation">Negotiation</option><option value="won">Won</option><option value="lost">Lost</option>{["new", "contacted", "qualified", "closed"].includes(form.status) && <option value={form.status}>Legacy: {form.status}</option>}</select></label>
-              <label>Ngage<input type="number" min="0" max="10000" value={form.engagements} onChange={(event) => setForm({ ...form, engagements: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Positive tones<input type="number" min="0" max="10000" value={form.positiveTones} onChange={(event) => setForm({ ...form, positiveTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Neutral tones<input type="number" min="0" max="10000" value={form.neutralTones} onChange={(event) => setForm({ ...form, neutralTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Negative tones<input type="number" min="0" max="10000" value={form.negativeTones} onChange={(event) => setForm({ ...form, negativeTones: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Client ideas<input type="number" min="0" max="10000" value={form.clientIdeas} onChange={(event) => setForm({ ...form, clientIdeas: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>OSai ideas<input type="number" min="0" max="10000" value={form.osaiIdeas} onChange={(event) => setForm({ ...form, osaiIdeas: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>Client projects<input type="number" min="0" max="10000" value={form.clientProjects} onChange={(event) => setForm({ ...form, clientProjects: Math.max(0, Number(event.target.value) || 0) })} /></label>
-              <label>OSai projects<input type="number" min="0" max="10000" value={form.osaiProjects} onChange={(event) => setForm({ ...form, osaiProjects: Math.max(0, Number(event.target.value) || 0) })} /></label>
               <label>Budget range<input maxLength={120} value={form.budgetRange} onChange={(event) => setForm({ ...form, budgetRange: event.target.value })} /></label>
               <label>Target timeline<input maxLength={120} value={form.targetTimeline} onChange={(event) => setForm({ ...form, targetTimeline: event.target.value })} /></label>
             </div>
@@ -3607,6 +3625,9 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={5} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
+          <ProspectScoreEditor title="Engagements" singular="Engagement" value={form.engagementEntries} onChange={(engagementEntries) => setForm({ ...form, engagementEntries })} />
+          <ProspectScoreEditor title="Ideas" singular="Idea" value={form.ideaEntries} onChange={(ideaEntries) => setForm({ ...form, ideaEntries })} />
+          <ProspectScoreEditor title="Projects" singular="Project" value={form.projectEntries} onChange={(projectEntries) => setForm({ ...form, projectEntries })} />
           <div className="prospect-detail-actions">
             <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Prospect"}</button>
             {prospect.website_url && <a href={prospect.website_url} target="_blank" rel="noreferrer">Visit website <ArrowRight /></a>}
