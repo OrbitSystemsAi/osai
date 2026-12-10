@@ -1755,45 +1755,45 @@ function IndustryHoverField({ value, fallback, kind, canEdit, onSave }: { value:
 const industryDescriptionFallbacks: Record<string, { brief: string; long: string }> = {
   "Business Intelligence": {
     brief: "Organizations have more data than ever, but turning it into timely, confident decisions remains difficult. The opportunity is to make insight easier to find, understand, and act on.",
-    long: "Modern business intelligence can connect fragmented information, reveal emerging patterns, and give teams a clearer view of performance, risk, and opportunity. OSai can help define the decisions that matter, organize the supporting data, prototype useful dashboards and decision tools, and introduce practical ai-assisted analysis with appropriate human oversight.",
+    long: "Modern business intelligence can connect fragmented information, reveal emerging patterns, and give teams a clearer view of performance, risk, and opportunity. Areas suited for improvement or automation include data preparation, recurring reporting, anomaly detection, forecasting, natural-language analysis, and the delivery of timely insights with appropriate human oversight.",
   },
   Finance: {
     brief: "Changing customer expectations, complex operations, and growing volumes of financial data create opportunities for simpler, more transparent, and more responsive services.",
-    long: "Innovation can improve planning, reporting, forecasting, risk awareness, customer support, and routine financial workflows without removing the judgment and controls these activities require. OSai can help identify responsible use cases, map sensitive data and approval boundaries, test decision-support tools, and design experiences that make financial information easier to understand and use.",
+    long: "Innovation can improve planning, reporting, forecasting, risk awareness, customer support, and routine financial workflows without removing the judgment and controls these activities require. Potential areas for responsible improvement include document intake, reconciliation, scenario modeling, exception review, customer guidance, and decision-support experiences that make financial information easier to understand and use.",
   },
   Government: {
     brief: "Public organizations and the businesses that work with them face complex processes, fragmented information, and rising expectations for accessible, efficient service.",
-    long: "Opportunities exist to simplify applications, procurement, permitting, communications, records, and other administrative journeys while preserving transparency, security, and human accountability. OSai can help map the experience, identify avoidable friction, organize requirements, and prototype digital and ai-assisted tools that make public-sector work easier to navigate and manage.",
+    long: "Opportunities exist to simplify applications, procurement, permitting, communications, records, and other administrative journeys while preserving transparency, security, and human accountability. Processes that may benefit from redesign or automation include intake, eligibility screening, requirement tracking, status updates, document review, scheduling, and the routing of requests to the right people.",
   },
   "Life Style": {
     brief: "Everyday routines are becoming more connected, personalized, and experience-driven, creating room for services that help people live, learn, travel, and spend time more intentionally.",
-    long: "The strongest opportunities often connect practical needs with thoughtful design, useful guidance, and experiences that adapt to individual preferences. OSai can help clarify the audience and unmet need, shape a differentiated concept, test the experience with users, and build a practical path from idea to a market-ready service or product.",
+    long: "The strongest opportunities often connect practical needs with thoughtful design, useful guidance, and experiences that adapt to individual preferences. Useful areas to explore include personalized planning, discovery, recommendations, routine coordination, progress tracking, and services that reduce the effort required to turn an intention into action.",
   },
   Marketing: {
     brief: "Brands need to create relevant experiences across more channels while maintaining a clear voice, consistent standards, and a trustworthy understanding of their audiences.",
-    long: "Opportunity spans research, positioning, content operations, campaign planning, personalization, measurement, and the systems that connect them. OSai can help organize brand knowledge, streamline repetitive work, develop responsible ai-assisted workflows, and prototype tools that help teams create, review, and improve marketing with greater consistency.",
+    long: "Opportunity spans research, positioning, content operations, campaign planning, personalization, measurement, and the systems that connect them. Workflows with strong potential for improvement include audience research, content briefing, asset adaptation, brand review, campaign coordination, performance analysis, and the responsible use of ai to reduce repetitive production work.",
   },
   "Meetings-Conferences and Exhibitions": {
     brief: "Live and hybrid events are evolving into connected experiences that can create value before, during, and long after people gather.",
-    long: "Organizers have opportunities to improve discovery, registration, planning, networking, accessibility, audience participation, exhibitor value, and post-event learning. OSai can help map the attendee and organizer journeys, identify high-friction moments, and prototype digital and ai-assisted services that make events easier to manage, more useful to attend, and more valuable to extend.",
+    long: "Organizers have opportunities to improve discovery, registration, planning, networking, accessibility, audience participation, exhibitor value, and post-event learning. Improvements could focus on attendee matching, agenda planning, speaker and exhibitor coordination, real-time assistance, lead follow-up, content reuse, and automated workflows that reduce administrative effort before and after an event.",
   },
   "Real Estate": {
     brief: "Property decisions bring together location, cost, regulation, market conditions, and personal priorities, creating opportunities for clearer guidance and better-informed action.",
-    long: "Useful innovation can support discovery, evaluation, planning, documentation, property operations, and communication among buyers, owners, tenants, agents, and service providers. OSai can help structure complex information, design decision-support experiences, test new service concepts, and build tools that improve transparency without replacing licensed professional judgment.",
+    long: "Useful innovation can support discovery, evaluation, planning, documentation, property operations, and communication among buyers, owners, tenants, agents, and service providers. Promising areas for improvement include property comparison, document organization, maintenance coordination, market monitoring, client updates, and decision-support tools that increase transparency without replacing licensed professional judgment.",
   },
   Social: {
     brief: "People want digital spaces that create genuine connection, shared purpose, and safer participation rather than simply more attention and activity.",
-    long: "Opportunities exist in community formation, local discovery, group coordination, trust, moderation, accessibility, and experiences that bring online interaction into the real world. OSai can help define healthy participation patterns, design guardrails, prototype community tools, and test whether a concept creates meaningful value for the people it is intended to connect.",
+    long: "Opportunities exist in community formation, local discovery, group coordination, trust, moderation, accessibility, and experiences that bring online interaction into the real world. Areas worth rethinking include interest matching, event coordination, community onboarding, safety prompts, moderation support, accessibility assistance, and tools that encourage meaningful participation instead of passive engagement.",
   },
   Uncategorized: {
     brief: "Some ideas cross established industry boundaries or are still early enough that the best market context has not yet been determined.",
-    long: "These concepts benefit from structured discovery before they are forced into a category. OSai can help clarify the problem, audience, evidence, operating constraints, and adjacent markets, then test possible directions and identify the most useful home for continued development.",
+    long: "These concepts benefit from structured discovery before they are forced into a category. Early work can focus on clarifying the problem, audience, evidence, operating constraints, and adjacent markets, then identifying which research, validation, or repetitive workflows could be improved before continued development.",
   },
 };
 
 const defaultIndustryDescriptionFallback = {
   brief: "New technologies, changing expectations, and persistent operational challenges continue to create opportunities for useful products and services.",
-  long: "OSai can help clarify unmet needs, identify practical uses for ai and digital tools, design and test solutions, and move the strongest ideas toward implementation and market readiness.",
+  long: "Potential areas for improvement or automation include repetitive information work, fragmented handoffs, decision support, service coordination, and other processes where clearer data and thoughtfully applied ai could reduce effort or improve outcomes.",
 };
 
 function ClassificationDetail({ name, type, projects, isAdmin, onSave, onOpenProject }: { name: string; type: "industry" | "category" | "subcategory"; projects: CatalogProject[]; isAdmin: boolean; onSave: (currentName: string, update: { name?: string; briefDescription?: string; longDescription?: string }) => Promise<void>; onOpenProject?: (project: CatalogProject) => void }) {
