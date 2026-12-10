@@ -3047,6 +3047,31 @@ type AdminProspect = {
   created_at: string;
   updated_at: string;
 };
+type ProspectTaskStatus = "not_started" | "in_progress" | "on_hold" | "cancelled" | "completed";
+type ProspectTaskPriority = "high" | "medium" | "low";
+type ProspectTaskStage = "discovery" | "qualification" | "solution" | "proposal" | "negotiation" | "closed";
+type ProspectTask = {
+  id: string;
+  due_date: string | null;
+  owner_auth_user_id: string | null;
+  owner_name: string;
+  task_name: string;
+  description: string;
+  status: ProspectTaskStatus;
+  priority: ProspectTaskPriority;
+  stage: ProspectTaskStage;
+  project_id: string | null;
+  project_name: string;
+  created_at: string;
+  updated_at: string;
+};
+type ProspectTaskOwner = { auth_user_id: string; display_name: string; email: string };
+type ProspectTaskProject = { id: string; name: string };
+type ProspectTaskForm = {
+  dueDate: string; ownerAuthUserId: string; taskName: string; description: string;
+  status: ProspectTaskStatus; priority: ProspectTaskPriority; stage: ProspectTaskStage; projectId: string;
+};
+const emptyProspectTaskForm = (): ProspectTaskForm => ({ dueDate: "", ownerAuthUserId: "", taskName: "", description: "", status: "not_started", priority: "medium", stage: "discovery", projectId: "" });
 type ProspectFormData = {
   displayName: string;
   contactTitle: string;
@@ -3259,20 +3284,79 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
   );
 }
 
-function ProspectTasks({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
-  const tasks = prospects.filter((prospect) => prospect.next_step.trim());
+type ProspectTaskSortKey = "due" | "owner" | "task" | "status" | "priority" | "stage" | "project";
+const taskStatusLabels: Record<ProspectTaskStatus, string> = { not_started: "Not Started", in_progress: "In Progress", on_hold: "On Hold", cancelled: "Cancelled", completed: "Completed" };
+const taskPriorityLabels: Record<ProspectTaskPriority, string> = { high: "High", medium: "Medium", low: "Low" };
+const taskStageLabels: Record<ProspectTaskStage, string> = { discovery: "Discovery", qualification: "Qualification", solution: "Solution", proposal: "Proposal", negotiation: "Negotiation", closed: "Closed" };
+
+function ProspectTasks({ searchQuery }: { searchQuery: string }) {
+  const [tasks, setTasks] = useState<ProspectTask[]>([]);
+  const [owners, setOwners] = useState<ProspectTaskOwner[]>([]);
+  const [projects, setProjects] = useState<ProspectTaskProject[]>([]);
+  const [sort, setSort] = useState<{ key: ProspectTaskSortKey; direction: "asc" | "desc" }>({ key: "due", direction: "asc" });
+  const [form, setForm] = useState<ProspectTaskForm>(emptyProspectTaskForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("Loading tasks…");
+  const load = useCallback(async () => {
+    try {
+      const data = await adminRequest("/api/admin/prospect-tasks");
+      setTasks(data.tasks); setOwners(data.owners); setProjects(data.projects); setMessage("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load tasks."); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visible = tasks.filter((task) => !normalizedQuery || [task.owner_name, task.task_name, task.description, task.status, task.priority, task.stage, task.project_name].join(" ").toLowerCase().includes(normalizedQuery));
+  const sortValue = (task: ProspectTask, key: ProspectTaskSortKey) => {
+    if (key === "due") return task.due_date ? new Date(`${task.due_date}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+    if (key === "owner") return task.owner_name;
+    if (key === "task") return task.task_name;
+    if (key === "project") return task.project_name;
+    return task[key];
+  };
+  const sorted = useMemo(() => visible.map((task, index) => ({ task, index })).sort((left, right) => {
+    const a = sortValue(left.task, sort.key); const b = sortValue(right.task, sort.key);
+    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
+  }).map(({ task }) => task), [visible, sort]);
+  const changeSort = (key: ProspectTaskSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+  const openNew = () => { setEditingId(null); setForm(emptyProspectTaskForm()); setShowForm(true); setMessage(""); };
+  const openEdit = (task: ProspectTask) => { setEditingId(task.id); setForm({ dueDate: task.due_date || "", ownerAuthUserId: task.owner_auth_user_id || "", taskName: task.task_name, description: task.description, status: task.status, priority: task.priority, stage: task.stage, projectId: task.project_id || "" }); setShowForm(true); setMessage(""); };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setMessage("");
+    try {
+      await adminRequest(editingId ? `/api/admin/prospect-tasks/${editingId}` : "/api/admin/prospect-tasks", { method: editingId ? "PATCH" : "POST", body: JSON.stringify(form) });
+      setShowForm(false); setEditingId(null); setForm(emptyProspectTaskForm()); await load(); setMessage(editingId ? "Task updated." : "Task added.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the task."); }
+    finally { setSaving(false); }
+  };
+  const columns: Array<{ key: ProspectTaskSortKey; label: string }> = [{ key: "due", label: "Due" }, { key: "owner", label: "Owner" }, { key: "task", label: "Task" }, { key: "status", label: "Status" }, { key: "priority", label: "Priority" }, { key: "stage", label: "Stage" }, { key: "project", label: "Project" }];
   return (
-    <div className="prospect-task-list" aria-label="Prospect tasks">
-      <div className="prospect-task-head"><span>Prospect</span><span>Next step</span><span>Target timeline</span></div>
-      {tasks.map((prospect) => (
-        <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>
-          <span><strong>{prospect.display_name}</strong><small>{prospect.company_name || "Independent prospect"}</small></span>
-          <span>{prospect.next_step}</span>
-          <time>{prospect.target_timeline || "Not scheduled"}</time>
-        </button>
-      ))}
-      {!tasks.length && <p className="project-directory-empty">No next steps have been added.</p>}
-    </div>
+    <section className="prospect-tasks-page" aria-label="Prospect tasks">
+      <div className="prospect-task-actions"><button type="button" onClick={showForm ? () => setShowForm(false) : openNew}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Add Task"}</button></div>
+      {showForm && <form className="prospect-task-form" onSubmit={submit}>
+        <label>Due<input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></label>
+        <label>Owner<select value={form.ownerAuthUserId} onChange={(event) => setForm({ ...form, ownerAuthUserId: event.target.value })}><option value="">Unassigned</option>{owners.map((owner) => <option value={owner.auth_user_id} key={owner.auth_user_id}>{owner.display_name || owner.email}</option>)}</select></label>
+        <label>Task<input required maxLength={240} value={form.taskName} onChange={(event) => setForm({ ...form, taskName: event.target.value })} /></label>
+        <label>Status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as ProspectTaskStatus })}>{Object.entries(taskStatusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        <label>Priority<select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value as ProspectTaskPriority })}>{Object.entries(taskPriorityLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        <label>Stage<select value={form.stage} onChange={(event) => setForm({ ...form, stage: event.target.value as ProspectTaskStage })}>{Object.entries(taskStageLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        <label>Project<select value={form.projectId} onChange={(event) => setForm({ ...form, projectId: event.target.value })}><option value="">No project</option>{projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>
+        <label className="prospect-task-description">Description<textarea rows={4} maxLength={4000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <div className="prospect-task-form-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : editingId ? "Save Task" : "Add Task"}</button></div>
+      </form>}
+      {message && <p className="profile-message" role="status">{message}</p>}
+      <div className="prospect-task-list" role="region" aria-label="Sortable task list" tabIndex={0}>
+        <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
+          <tbody>{sorted.map((task) => <tr key={task.id} onClick={() => openEdit(task)}>
+            <td>{task.due_date ? <time dateTime={task.due_date}>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${task.due_date}T00:00:00`))}</time> : "—"}</td>
+            <td>{task.owner_name || "Unassigned"}</td><td><button type="button" title={task.description || task.task_name} onClick={(event) => { event.stopPropagation(); openEdit(task); }}>{task.task_name}</button></td>
+            <td>{taskStatusLabels[task.status]}</td><td><span className={`task-priority task-priority-${task.priority}`}>{taskPriorityLabels[task.priority]}</span></td><td>{taskStageLabels[task.stage]}</td><td>{task.project_name || "—"}</td>
+          </tr>)}</tbody></table>
+        {!sorted.length && !message && <p className="project-directory-empty">No tasks found.</p>}
+      </div>
+    </section>
   );
 }
 
@@ -3529,7 +3613,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
-      {activeView === "tasks" && <ProspectTasks prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>
   );
