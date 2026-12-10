@@ -103,8 +103,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       `
       return NextResponse.json({ prospect: rows[0] })
     }
-    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [])
-    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [])
+    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
+    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
     const projectEntries = parseProspectScoreEntries(body.projectEntries ?? [])
     const problemStatement = body.problemStatement?.trim() || ''
     const desiredOutcomes = body.desiredOutcomes?.trim() || ''

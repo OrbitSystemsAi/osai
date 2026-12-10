@@ -78,8 +78,8 @@ export async function POST(request: Request) {
       youtubeUrl: normalizeWebsiteUrl(body.youtubeUrl || ''), tiktokUrl: normalizeWebsiteUrl(body.tiktokUrl || ''),
     }
     const tools = parseProspectTools(body.tools)
-    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [])
-    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [])
+    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
+    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
     const projectEntries = parseProspectScoreEntries(body.projectEntries ?? [])
     const problemStatement = body.problemStatement?.trim() || ''
     const desiredOutcomes = body.desiredOutcomes?.trim() || ''
