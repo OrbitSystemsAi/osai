@@ -3559,15 +3559,15 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label="Search prospects" placeholder="Search prospects" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : "Search prospects"} placeholder={activeView === "tasks" ? "Search tasks" : "Search prospects"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
-            <button className="admin-add-project" type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
+            {activeView !== "tasks" && <button className="admin-add-project" type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
               {showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Prospect"}
-            </button>
+            </button>}
           </div>
         </div>
       )} />
-      {showForm && (
+      {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
           <fieldset>
             <legend>Contact</legend>
