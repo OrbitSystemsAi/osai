@@ -16,7 +16,8 @@ export async function GET(request: Request) {
     const prospects = await sql`
       SELECT id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, problem_statement, desired_outcomes, proposed_solution, ideas,
+        status, engagements, positive_tones, neutral_tones, negative_tones,
+        client_ideas, osai_ideas, client_projects, osai_projects, problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
       FROM prospects
       ORDER BY created_at DESC
@@ -48,6 +49,14 @@ export async function POST(request: Request) {
       youtubeUrl?: string
       tiktokUrl?: string
       tools?: unknown
+      engagements?: number
+      positiveTones?: number
+      neutralTones?: number
+      negativeTones?: number
+      clientIdeas?: number
+      osaiIdeas?: number
+      clientProjects?: number
+      osaiProjects?: number
       problemStatement?: string
       desiredOutcomes?: string
       proposedSolution?: string
@@ -73,6 +82,15 @@ export async function POST(request: Request) {
       youtubeUrl: normalizeWebsiteUrl(body.youtubeUrl || ''), tiktokUrl: normalizeWebsiteUrl(body.tiktokUrl || ''),
     }
     const tools = parseProspectTools(body.tools)
+    const engagements = Number.isInteger(body.engagements) ? Number(body.engagements) : 0
+    const positiveTones = Number.isInteger(body.positiveTones) ? Number(body.positiveTones) : 0
+    const neutralTones = Number.isInteger(body.neutralTones) ? Number(body.neutralTones) : 0
+    const negativeTones = Number.isInteger(body.negativeTones) ? Number(body.negativeTones) : 0
+    const clientIdeas = Number.isInteger(body.clientIdeas) ? Number(body.clientIdeas) : 0
+    const osaiIdeas = Number.isInteger(body.osaiIdeas) ? Number(body.osaiIdeas) : 0
+    const clientProjects = Number.isInteger(body.clientProjects) ? Number(body.clientProjects) : 0
+    const osaiProjects = Number.isInteger(body.osaiProjects) ? Number(body.osaiProjects) : 0
+    const scoreInputs = [engagements, positiveTones, neutralTones, negativeTones, clientIdeas, osaiIdeas, clientProjects, osaiProjects]
     const problemStatement = body.problemStatement?.trim() || ''
     const desiredOutcomes = body.desiredOutcomes?.trim() || ''
     const proposedSolution = body.proposedSolution?.trim() || ''
@@ -88,7 +106,7 @@ export async function POST(request: Request) {
     }
     if (tools === null) return NextResponse.json({ error: 'Enter up to 50 valid tools with names and notes within the allowed lengths.' }, { status: 400 })
     const discoveryFields = [problemStatement, desiredOutcomes, proposedSolution, ideas, decisionProcess, nextStep, notes]
-    if (contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000)) {
+    if (contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || scoreInputs.some(value => value < 0 || value > 10000)) {
       return NextResponse.json({ error: 'One or more prospect fields exceed the allowed length.' }, { status: 400 })
     }
     if (email && !EMAIL_PATTERN.test(email)) {
@@ -110,17 +128,20 @@ export async function POST(request: Request) {
       INSERT INTO prospects (
         display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, problem_statement, desired_outcomes, proposed_solution, ideas,
+        status, engagements, positive_tones, neutral_tones, negative_tones, client_ideas, osai_ideas, client_projects, osai_projects,
+        problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_by
       ) VALUES (
         ${displayName}, ${contactTitle}, ${companyName}, ${email}, ${businessEmail}, ${phone}, ${businessPhone},
         ${industry}, ${websiteUrl}, ${socialUrls.facebookUrl}, ${socialUrls.instagramUrl}, ${socialUrls.linkedinUrl}, ${socialUrls.xUrl}, ${socialUrls.youtubeUrl}, ${socialUrls.tiktokUrl},
-        'discovery', ${problemStatement}, ${desiredOutcomes}, ${proposedSolution}, ${ideas},
+        'discovery', ${engagements}, ${positiveTones}, ${neutralTones}, ${negativeTones}, ${clientIdeas}, ${osaiIdeas}, ${clientProjects}, ${osaiProjects},
+        ${problemStatement}, ${desiredOutcomes}, ${proposedSolution}, ${ideas},
         ${decisionProcess}, ${budgetRange}, ${targetTimeline}, ${nextStep}, ${notes}, ${actor.authUserId}
       )
       RETURNING id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, problem_statement, desired_outcomes, proposed_solution, ideas,
+        status, engagements, positive_tones, neutral_tones, negative_tones,
+        client_ideas, osai_ideas, client_projects, osai_projects, problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
     `
     await syncProspectTools(sql, String(rows[0].id), actor.authUserId, tools)
