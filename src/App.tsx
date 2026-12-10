@@ -3292,7 +3292,7 @@ function ProspectCalendar({ prospects, onOpen }: { prospects: AdminProspect[]; o
   );
 }
 
-type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage";
+type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage" | "created" | "updated";
 const prospectToneAverage = (prospect: AdminProspect) => {
   const total = prospect.positive_tones + prospect.neutral_tones + prospect.negative_tones;
   return total ? ((prospect.positive_tones * 3) + (prospect.neutral_tones * 2) + prospect.negative_tones) / total : 0;
@@ -3312,8 +3312,14 @@ const prospectSortValue = (prospect: AdminProspect, key: ProspectSortKey): strin
   if (key === "phone") return prospect.business_phone || prospect.phone;
   if (key === "email") return prospect.business_email || prospect.email;
   if (key === "opportunity") return prospect.desired_outcomes || prospect.ideas || prospect.problem_statement;
+  if (key === "created") return new Date(prospect.created_at).getTime();
+  if (key === "updated") return new Date(prospect.updated_at).getTime();
   return prospect.status;
 };
+
+const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric",
+}).format(new Date(value));
 
 function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
@@ -3328,6 +3334,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     { key: "idea", label: "Idea" }, { key: "project", label: "Project" }, { key: "name", label: "Name" },
     { key: "organization", label: "Organization" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" },
     { key: "opportunity", label: "Opportunity" }, { key: "stage", label: "Stage" },
+    { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
   const columnHelp: Partial<Record<ProspectSortKey, string>> = {
     weight: "Weight = Ngage + average Tone + Idea score + Project score",
@@ -3354,6 +3361,8 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
             <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td>{prospect.company_name || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td>
             <td title={opportunity}>{opportunity || "—"}</td><td>{prospect.status}</td>
+            <td><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
+            <td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
           </tr>;
         })}</tbody>
       </table>
