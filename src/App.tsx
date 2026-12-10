@@ -3467,7 +3467,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
             <td>{prospect.project_entries.length}</td>
             <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td>{prospect.company_name || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td>
-            <td title={opportunity}>{opportunity || "—"}</td><td>{prospect.status}</td>
+            <td title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td><td>{prospect.status}</td>
             <td><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
             <td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
           </tr>;
