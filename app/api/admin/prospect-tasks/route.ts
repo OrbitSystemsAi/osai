@@ -11,7 +11,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 const selectTasks = (sql: ReturnType<typeof db>) => sql`
-  SELECT task.id, task.due_date, task.owner_auth_user_id, coalesce(owner.display_name, '') AS owner_name,
+  SELECT task.id, to_char(task.due_date, 'YYYY-MM-DD') AS due_date, task.owner_auth_user_id, coalesce(owner.display_name, '') AS owner_name,
     task.task_name, task.description, task.status, task.priority, task.stage,
     task.project_id, coalesce(project.name, '') AS project_name, task.created_at, task.updated_at
   FROM prospect_tasks task

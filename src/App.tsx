@@ -9,6 +9,7 @@ import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
 import { calculateProspectToneAverage, calculateProspectWeight, type ProspectScoreEntry } from "./lib/prospect-score-entries";
+import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -3312,7 +3313,10 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visible = tasks.filter((task) => !normalizedQuery || [task.owner_name, task.task_name, task.description, task.status, task.priority, task.stage, task.project_name].join(" ").toLowerCase().includes(normalizedQuery));
   const sortValue = (task: ProspectTask, key: ProspectTaskSortKey) => {
-    if (key === "due") return task.due_date ? new Date(`${task.due_date}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
+    if (key === "due") {
+      const dateValue = prospectTaskDateValue(task.due_date);
+      return dateValue ? Date.parse(`${dateValue}T12:00:00`) : Number.MAX_SAFE_INTEGER;
+    }
     if (key === "owner") return task.owner_name;
     if (key === "task") return task.task_name;
     if (key === "project") return task.project_name;
@@ -3325,7 +3329,7 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
   }).map(({ task }) => task), [visible, sort]);
   const changeSort = (key: ProspectTaskSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   const openNew = () => { setEditingId(null); setForm(emptyProspectTaskForm()); setShowForm(true); setMessage(""); };
-  const openEdit = (task: ProspectTask) => { setEditingId(task.id); setForm({ dueDate: task.due_date || "", ownerAuthUserId: task.owner_auth_user_id || "", taskName: task.task_name, description: task.description, status: task.status, priority: task.priority, stage: task.stage, projectId: task.project_id || "" }); setShowForm(true); setMessage(""); };
+  const openEdit = (task: ProspectTask) => { setEditingId(task.id); setForm({ dueDate: prospectTaskDateValue(task.due_date), ownerAuthUserId: task.owner_auth_user_id || "", taskName: task.task_name, description: task.description, status: task.status, priority: task.priority, stage: task.stage, projectId: task.project_id || "" }); setShowForm(true); setMessage(""); };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setMessage("");
     try {
@@ -3353,7 +3357,7 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
       <div className="prospect-task-list" role="region" aria-label="Sortable task list" tabIndex={0}>
         <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
           <tbody>{sorted.map((task) => <tr key={task.id} onClick={() => openEdit(task)}>
-            <td>{task.due_date ? <time dateTime={task.due_date}>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${task.due_date}T00:00:00`))}</time> : "—"}</td>
+            <td>{prospectTaskDateValue(task.due_date) ? <time dateTime={prospectTaskDateValue(task.due_date)}>{formatProspectTaskDate(task.due_date)}</time> : "—"}</td>
             <td>{task.owner_name || "Unassigned"}</td><td><button type="button" title={task.description || task.task_name} onClick={(event) => { event.stopPropagation(); openEdit(task); }}>{task.task_name}</button></td>
             <td>{taskStatusLabels[task.status]}</td><td><span className={`task-priority task-priority-${task.priority}`}>{taskPriorityLabels[task.priority]}</span></td><td>{taskStageLabels[task.stage]}</td><td>{task.project_name || "—"}</td>
           </tr>)}</tbody></table>
