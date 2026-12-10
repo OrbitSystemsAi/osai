@@ -1752,6 +1752,11 @@ function IndustryHoverField({ value, fallback, kind, canEdit, onSave }: { value:
   );
 }
 
+const industryDescriptionFallback = {
+  brief: "Projects in this industry explore broad opportunities to improve how organizations serve people, manage information, and deliver results.",
+  long: "OSai can help evaluate needs, identify practical uses for ai and digital tools, design and test solutions, automate repetitive work, and move the strongest ideas toward implementation and market readiness.",
+};
+
 function ClassificationDetail({ name, type, projects, isAdmin, onSave, onOpenProject }: { name: string; type: "industry" | "category" | "subcategory"; projects: CatalogProject[]; isAdmin: boolean; onSave: (currentName: string, update: { name?: string; briefDescription?: string; longDescription?: string }) => Promise<void>; onOpenProject?: (project: CatalogProject) => void }) {
   const record = projects[0];
   const brief = type === "industry" ? record?.industryBriefDescription || "" : type === "category" ? record?.categoryBriefDescription || "" : record?.subCategoryBriefDescription || "";
@@ -1761,8 +1766,8 @@ function ClassificationDetail({ name, type, projects, isAdmin, onSave, onOpenPro
     <section className="industry-page" aria-label={`${name} ${label}`}>
       <header>
         <IndustryHoverField value={name} fallback={`${label} Title`} kind="title" canEdit={isAdmin} onSave={(nextName) => onSave(name, { name: nextName })} />
-        <IndustryHoverField value={brief} fallback="Brief Description" kind="brief" canEdit={isAdmin} onSave={(briefDescription) => onSave(name, { briefDescription })} />
-        <IndustryHoverField value={long} fallback="Long Description" kind="long" canEdit={isAdmin} onSave={(longDescription) => onSave(name, { longDescription })} />
+        <IndustryHoverField value={brief} fallback={type === "industry" ? industryDescriptionFallback.brief : "Brief Description"} kind="brief" canEdit={isAdmin} onSave={(briefDescription) => onSave(name, { briefDescription })} />
+        <IndustryHoverField value={long} fallback={type === "industry" ? industryDescriptionFallback.long : "Long Description"} kind="long" canEdit={isAdmin} onSave={(longDescription) => onSave(name, { longDescription })} />
       </header>
       <div className="industry-project-grid" aria-label={`${name} projects`}>
         {projects.map((project) => (
