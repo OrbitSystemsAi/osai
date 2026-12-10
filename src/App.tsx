@@ -3418,7 +3418,7 @@ const prospectSortValue = (prospect: AdminProspect, key: ProspectSortKey): strin
   if (key === "organization") return prospect.company_name;
   if (key === "phone") return prospect.business_phone || prospect.phone;
   if (key === "email") return prospect.business_email || prospect.email;
-  if (key === "opportunity") return prospect.desired_outcomes || prospect.ideas || prospect.problem_statement;
+  if (key === "opportunity") return prospect.ideas;
   if (key === "created") return new Date(prospect.created_at).getTime();
   if (key === "updated") return new Date(prospect.updated_at).getTime();
   return prospect.status;
@@ -3458,7 +3458,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
         <tbody>{sorted.map((prospect) => {
           const phone = prospect.business_phone || prospect.phone;
           const email = prospect.business_email || prospect.email;
-          const opportunity = prospect.desired_outcomes || prospect.ideas || prospect.problem_statement;
+          const opportunity = prospect.ideas;
           return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
             <td><strong>{formatScore(prospectWeight(prospect))}</strong></td>
             <td>{prospect.engagement_entries.length}</td>
