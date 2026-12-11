@@ -3429,6 +3429,7 @@ const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
 
 function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
+  const [showScoringColumns, setShowScoringColumns] = useState(false);
   const sorted = useMemo(() => prospects.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
     const a = prospectSortValue(left.prospect, sort.key);
     const b = prospectSortValue(right.prospect, sort.key);
@@ -3442,6 +3443,15 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     { key: "opportunity", label: "Opportunity" }, { key: "stage", label: "Stage" },
     { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
+  const scoringColumnKeys = new Set<ProspectSortKey>(["engagements", "tone", "idea", "project"]);
+  const visibleColumns = columns.filter(({ key }) => showScoringColumns || !scoringColumnKeys.has(key));
+  const summary = useMemo(() => {
+    const engagements = prospects.reduce((total, prospect) => total + prospect.engagement_entries.length, 0);
+    const ideas = prospects.reduce((total, prospect) => total + prospect.idea_entries.length, 0);
+    const projects = prospects.reduce((total, prospect) => total + prospect.project_entries.length, 0);
+    const tone = calculateProspectToneAverage(prospects.flatMap((prospect) => [prospect.engagement_entries, prospect.idea_entries, prospect.project_entries]));
+    return { prospects: prospects.length, engagements, ideas, projects, tone };
+  }, [prospects]);
   const columnHelp: Partial<Record<ProspectSortKey, string>> = {
     weight: "Weight = Engagements (OSai 1, Client 2) + Ideas (OSai 2, Client 4) + Projects (6 each) + average Tone",
     engagements: "Ngage is the number of prospect engagements",
@@ -3451,29 +3461,43 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   };
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
-    <div className="prospect-directory-list" role="region" aria-label="Sortable prospect directory" tabIndex={0}>
+    <section className="prospect-directory-body" aria-label="Prospect directory">
+      <div className="prospect-summary-grid" aria-label="Prospect directory summary">
+        <article><span>Total Prospects</span><strong>{summary.prospects}</strong></article>
+        <article><span>Engagements</span><strong>{summary.engagements}</strong></article>
+        <article><span>Ideas</span><strong>{summary.ideas}</strong></article>
+        <article><span>Projects</span><strong>{summary.projects}</strong></article>
+        <article><span>Average Tone</span><strong>{formatScore(summary.tone)}</strong></article>
+      </div>
+      <div className={`prospect-directory-list${showScoringColumns ? " is-score-expanded" : ""}`} role="region" aria-label="Sortable prospect directory" tabIndex={0}>
       <table>
-        <thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={columnHelp[key] || `Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
+        <thead><tr>{visibleColumns.map(({ key, label }) => <th className={`prospect-col prospect-col-${key}`} key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+          <div className="prospect-column-heading">
+            <button className="prospect-sort-button" type="button" onClick={() => changeSort(key)} title={columnHelp[key] || `Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button>
+            {key === "weight" && <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Ngage, Tone, Idea, and Project" : "Show Ngage, Tone, Idea, and Project"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>}
+          </div>
+        </th>)}</tr></thead>
         <tbody>{sorted.map((prospect) => {
           const phone = prospect.business_phone || prospect.phone;
           const email = prospect.business_email || prospect.email;
           const opportunity = prospect.ideas;
           return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
-            <td><strong>{formatScore(prospectWeight(prospect))}</strong></td>
-            <td>{prospect.engagement_entries.length}</td>
-            <td>{formatScore(prospectToneAverage(prospect))}</td>
-            <td>{prospect.idea_entries.length}</td>
-            <td>{prospect.project_entries.length}</td>
-            <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
-            <td>{prospect.company_name || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td>
-            <td title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td><td>{prospect.status}</td>
-            <td><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
-            <td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
+            <td className="prospect-col prospect-col-weight"><strong>{formatScore(prospectWeight(prospect))}</strong></td>
+            {showScoringColumns && <><td className="prospect-col prospect-col-engagements">{prospect.engagement_entries.length}</td>
+            <td className="prospect-col prospect-col-tone">{formatScore(prospectToneAverage(prospect))}</td>
+            <td className="prospect-col prospect-col-idea">{prospect.idea_entries.length}</td>
+            <td className="prospect-col prospect-col-project">{prospect.project_entries.length}</td></>}
+            <td className="prospect-col prospect-col-name"><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
+            <td className="prospect-col prospect-col-organization">{prospect.company_name || "—"}</td><td className="prospect-col prospect-col-phone">{phone || "—"}</td><td className="prospect-col prospect-col-email">{email || "—"}</td>
+            <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td><td className="prospect-col prospect-col-stage">{prospect.status}</td>
+            <td className="prospect-col prospect-col-created"><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
+            <td className="prospect-col prospect-col-updated"><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
           </tr>;
         })}</tbody>
       </table>
       {!prospects.length && <p className="project-directory-empty">No prospects found.</p>}
-    </div>
+      </div>
+    </section>
   );
 }
 
