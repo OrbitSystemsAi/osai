@@ -3306,7 +3306,7 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
   };
   return (
     <section className="prospect-pipeline-body" aria-label="Prospect pipeline">
-      <div className="prospect-summary-grid" aria-label="Pipeline summary">
+      <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Pipeline summary">
         <article><span>Total Opportunities</span><strong>{summary.total}</strong></article>
         <article><span>Discovery</span><strong>{summary.discovery}</strong></article>
         <article><span>Qualification</span><strong>{summary.qualification}</strong></article>
@@ -3383,7 +3383,7 @@ function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?:
   const changeSort = (key: typeof sort.key) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return <section className="venture-teams-body" aria-label="Idea and project teams">
     {message && <p className="profile-message" role="status">{message}</p>}
-    <div className="prospect-summary-grid" aria-label="Team directory summary">
+    <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Team directory summary">
       <article><span>Total Teams</span><strong>{summary.teams}</strong></article>
       <article><span>Projects</span><strong>{summary.projects}</strong></article>
       <article><span>Ideas</span><strong>{summary.ideas}</strong></article>
@@ -3438,7 +3438,7 @@ function ProspectNetworkPage({ prospects, onOpen }: { prospects: AdminProspect[]
   ] as const;
   const changeSort = (key: NetworkSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return <section className="prospect-network-body" aria-label="OSai relationship network">
-    <div className="prospect-summary-grid" aria-label="Network summary">
+    <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Network summary">
       <article><span>Total Network</span><strong>{summary.total}</strong></article>
       <article><span>Sales Affiliates</span><strong>{summary.sales}</strong></article>
       <article><span>Venture Partners</span><strong>{summary.venture}</strong></article>
@@ -3727,7 +3727,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
     <section className={`prospect-directory-body${showScoringColumns ? " is-score-expanded" : ""}${showDateColumns ? " is-date-expanded" : ""}`} aria-label="Prospect directory">
-      <div className="prospect-summary-grid" aria-label="Prospect directory summary">
+      <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Prospect directory summary">
         <article><span>Total Prospects</span><strong>{summary.prospects}</strong></article>
         <article><span>Engagements</span><strong>{summary.engagements}</strong></article>
         <article><span>Ideas</span><strong>{summary.ideas}</strong></article>

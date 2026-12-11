@@ -837,6 +837,10 @@ body.modal-open { overflow:hidden; }
 @media(max-width:1200px){.prospect-directory-body{width:100%;min-width:0}.prospect-directory-actions,.prospect-summary-grid{position:static;width:auto}.prospect-directory-actions{margin-top:0}.prospect-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.prospect-directory-list{overflow-x:auto}.prospect-directory-list th{top:0}}
 @media(max-width:780px){.prospect-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prospect-summary-grid article:last-child{grid-column:1/-1}.prospect-summary-grid article{min-height:78px;padding:13px 14px}.prospect-summary-grid strong{font-size:20px}}
 
+/* Keep every Directory summary rail on one shared tile geometry. */
+.prospect-summary-grid-standard{align-items:stretch;grid-auto-rows:1fr;box-sizing:border-box}
+.prospect-summary-grid-standard article{box-sizing:border-box;width:100%;height:100%}
+
 /* One directory row per idea/project; score and date groups remain independently collapsible. */
 .prospect-directory-body.is-score-expanded{width:max(100%,1496px)}
 .prospect-directory-body.is-score-expanded.is-date-expanded{width:max(100%,1712px)}
