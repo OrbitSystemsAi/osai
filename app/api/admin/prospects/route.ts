@@ -4,6 +4,7 @@ import { db } from '../../../../src/server/database'
 import { normalizeProspectContactRecord, normalizeUsPhone, normalizeWebsiteUrl } from '../../../../src/lib/prospect-contact'
 import { parseProspectTools } from '../../../../src/lib/tools'
 import { parseProspectScoreEntries } from '../../../../src/lib/prospect-score-entries'
+import { legacyScoreEntries, parseProspectOpportunities } from '../../../../src/lib/prospect-opportunities'
 import { syncProspectTools } from '../../../../src/server/prospect-tools'
 
 export const runtime = 'nodejs'
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     const prospects = await sql`
       SELECT id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, engagement_entries, idea_entries, project_entries,
+        status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
       FROM prospects
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       engagementEntries?: unknown
       ideaEntries?: unknown
       projectEntries?: unknown
+      opportunityEntries?: unknown
       problemStatement?: string
       desiredOutcomes?: string
       proposedSolution?: string
@@ -78,13 +80,15 @@ export async function POST(request: Request) {
       youtubeUrl: normalizeWebsiteUrl(body.youtubeUrl || ''), tiktokUrl: normalizeWebsiteUrl(body.tiktokUrl || ''),
     }
     const tools = parseProspectTools(body.tools)
-    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
-    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
-    const projectEntries = parseProspectScoreEntries(body.projectEntries ?? [])
+    const opportunityEntries = parseProspectOpportunities(body.opportunityEntries ?? [])
+    const legacyEntries = opportunityEntries ? legacyScoreEntries(opportunityEntries) : null
+    const engagementEntries = legacyEntries?.engagementEntries ?? parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
+    const ideaEntries = legacyEntries?.ideaEntries ?? parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
+    const projectEntries = legacyEntries?.projectEntries ?? parseProspectScoreEntries(body.projectEntries ?? [])
     const problemStatement = body.problemStatement?.trim() || ''
     const desiredOutcomes = body.desiredOutcomes?.trim() || ''
     const proposedSolution = body.proposedSolution?.trim() || ''
-    const ideas = body.ideas?.trim() || ''
+    const ideas = opportunityEntries?.map((entry) => entry.idea).filter(Boolean).join('\n') || body.ideas?.trim() || ''
     const decisionProcess = body.decisionProcess?.trim() || ''
     const budgetRange = body.budgetRange?.trim() || ''
     const targetTimeline = body.targetTimeline?.trim() || ''
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
     }
     if (tools === null) return NextResponse.json({ error: 'Enter up to 50 valid tools with names and notes within the allowed lengths.' }, { status: 400 })
     const discoveryFields = [problemStatement, desiredOutcomes, proposedSolution, ideas, decisionProcess, nextStep, notes]
-    if (contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || engagementEntries === null || ideaEntries === null || projectEntries === null) {
+    if (contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || opportunityEntries === null || engagementEntries === null || ideaEntries === null || projectEntries === null) {
       return NextResponse.json({ error: 'One or more prospect fields exceed the allowed length.' }, { status: 400 })
     }
     if (email && !EMAIL_PATTERN.test(email)) {
@@ -118,19 +122,19 @@ export async function POST(request: Request) {
       INSERT INTO prospects (
         display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, engagement_entries, idea_entries, project_entries,
+        status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_by
       ) VALUES (
         ${displayName}, ${contactTitle}, ${companyName}, ${email}, ${businessEmail}, ${phone}, ${businessPhone},
         ${industry}, ${websiteUrl}, ${socialUrls.facebookUrl}, ${socialUrls.instagramUrl}, ${socialUrls.linkedinUrl}, ${socialUrls.xUrl}, ${socialUrls.youtubeUrl}, ${socialUrls.tiktokUrl},
-        'discovery', ${JSON.stringify(engagementEntries)}::jsonb, ${JSON.stringify(ideaEntries)}::jsonb, ${JSON.stringify(projectEntries)}::jsonb,
+        'discovery', ${JSON.stringify(engagementEntries)}::jsonb, ${JSON.stringify(ideaEntries)}::jsonb, ${JSON.stringify(projectEntries)}::jsonb, ${JSON.stringify(opportunityEntries)}::jsonb,
         ${problemStatement}, ${desiredOutcomes}, ${proposedSolution}, ${ideas},
         ${decisionProcess}, ${budgetRange}, ${targetTimeline}, ${nextStep}, ${notes}, ${actor.authUserId}
       )
       RETURNING id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, engagement_entries, idea_entries, project_entries,
+        status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
     `

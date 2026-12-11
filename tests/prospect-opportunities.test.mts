@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { legacyScoreEntries, opportunityToneAverage, opportunityWeight, parseProspectOpportunities } from '../src/lib/prospect-opportunities.ts'
+
+const sample = [{
+  id: 'idea-1', idea: 'Automate intake', initiated: 'client', tone: 1,
+  project: 'Intake Agent', projectTone: 0,
+  engagements: [
+    { id: 'engagement-1', label: 'Discovery call', date: '2026-12-11', initiated: 'client', tone: 1 },
+    { id: 'engagement-2', label: 'Follow-up email', date: '2026-12-12', initiated: 'osai', tone: 0 },
+  ],
+}]
+
+test('parses dated engagements nested under an idea and project', () => {
+  const parsed = parseProspectOpportunities(sample)
+  assert.ok(parsed)
+  assert.equal(parsed[0].engagements[0].date, '2026-12-11')
+  assert.equal(parsed[0].project, 'Intake Agent')
+})
+
+test('scores each idea/project row independently', () => {
+  const parsed = parseProspectOpportunities(sample)
+  assert.ok(parsed)
+  assert.equal(opportunityToneAverage(parsed[0]), 0.5)
+  assert.equal(opportunityWeight(parsed[0]), 13.5)
+})
+
+test('derives legacy score arrays without engagement dates', () => {
+  const parsed = parseProspectOpportunities(sample)
+  assert.ok(parsed)
+  const legacy = legacyScoreEntries(parsed)
+  assert.deepEqual(legacy.engagementEntries[0], { id: 'engagement-1', label: 'Discovery call', initiated: 'client', tone: 1 })
+  assert.equal(legacy.ideaEntries.length, 1)
+  assert.equal(legacy.projectEntries.length, 1)
+})
+
+test('rejects malformed engagement dates', () => {
+  const malformed = structuredClone(sample)
+  malformed[0].engagements[0].date = '12/11/2026'
+  assert.equal(parseProspectOpportunities(malformed), null)
+})

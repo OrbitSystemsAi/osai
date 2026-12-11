@@ -4,6 +4,7 @@ import { db } from '../../../../../src/server/database'
 import { normalizeProspectContactRecord, normalizeUsPhone, normalizeWebsiteUrl } from '../../../../../src/lib/prospect-contact'
 import { parseProspectTools } from '../../../../../src/lib/tools'
 import { parseProspectScoreEntries } from '../../../../../src/lib/prospect-score-entries'
+import { legacyScoreEntries, parseProspectOpportunities } from '../../../../../src/lib/prospect-opportunities'
 import { getProspectTools, syncProspectTools } from '../../../../../src/server/prospect-tools'
 
 export const runtime = 'nodejs'
@@ -20,7 +21,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const rows = await db()`
       SELECT id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, engagement_entries, idea_entries, project_entries,
+        status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
       FROM prospects
@@ -62,6 +63,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       engagementEntries?: unknown
       ideaEntries?: unknown
       projectEntries?: unknown
+      opportunityEntries?: unknown
       problemStatement?: string
       desiredOutcomes?: string
       proposedSolution?: string
@@ -103,13 +105,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       `
       return NextResponse.json({ prospect: rows[0] })
     }
-    const engagementEntries = parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
-    const ideaEntries = parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
-    const projectEntries = parseProspectScoreEntries(body.projectEntries ?? [])
+    const opportunityEntries = parseProspectOpportunities(body.opportunityEntries ?? [])
+    const legacyEntries = opportunityEntries ? legacyScoreEntries(opportunityEntries) : null
+    const engagementEntries = legacyEntries?.engagementEntries ?? parseProspectScoreEntries(body.engagementEntries ?? [], { includeInitiated: true })
+    const ideaEntries = legacyEntries?.ideaEntries ?? parseProspectScoreEntries(body.ideaEntries ?? [], { includeInitiated: true })
+    const projectEntries = legacyEntries?.projectEntries ?? parseProspectScoreEntries(body.projectEntries ?? [])
     const problemStatement = body.problemStatement?.trim() || ''
     const desiredOutcomes = body.desiredOutcomes?.trim() || ''
     const proposedSolution = body.proposedSolution?.trim() || ''
-    const ideas = body.ideas?.trim() || ''
+    const ideas = opportunityEntries?.map((entry) => entry.idea).filter(Boolean).join('\n') || body.ideas?.trim() || ''
     const decisionProcess = body.decisionProcess?.trim() || ''
     const budgetRange = body.budgetRange?.trim() || ''
     const targetTimeline = body.targetTimeline?.trim() || ''
@@ -117,7 +121,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const notes = body.notes?.trim() || ''
     const discoveryFields = [problemStatement, desiredOutcomes, proposedSolution, ideas, decisionProcess, nextStep, notes]
     if (tools === null) return NextResponse.json({ error: 'Enter up to 50 valid tools with names and notes within the allowed lengths.' }, { status: 400 })
-    if (!displayName || displayName.length > 120 || contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || !STATUSES.includes(status) || engagementEntries === null || ideaEntries === null || projectEntries === null) {
+    if (!displayName || displayName.length > 120 || contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || !STATUSES.includes(status) || opportunityEntries === null || engagementEntries === null || ideaEntries === null || projectEntries === null) {
       return NextResponse.json({ error: 'INVALID_PROSPECT' }, { status: 400 })
     }
     if (email && !EMAIL_PATTERN.test(email)) return NextResponse.json({ error: 'Enter a valid email address or leave the email blank.' }, { status: 400 })
@@ -133,7 +137,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         instagram_url = ${socialUrls.instagramUrl}, linkedin_url = ${socialUrls.linkedinUrl}, x_url = ${socialUrls.xUrl},
         youtube_url = ${socialUrls.youtubeUrl}, tiktok_url = ${socialUrls.tiktokUrl}, status = ${status},
         engagement_entries = ${JSON.stringify(engagementEntries)}::jsonb, idea_entries = ${JSON.stringify(ideaEntries)}::jsonb,
-        project_entries = ${JSON.stringify(projectEntries)}::jsonb,
+        project_entries = ${JSON.stringify(projectEntries)}::jsonb, opportunity_entries = ${JSON.stringify(opportunityEntries)}::jsonb,
         problem_statement = ${problemStatement},
         desired_outcomes = ${desiredOutcomes}, proposed_solution = ${proposedSolution}, ideas = ${ideas},
         decision_process = ${decisionProcess}, budget_range = ${budgetRange}, target_timeline = ${targetTimeline},
@@ -141,7 +145,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       WHERE id = ${id}::uuid
       RETURNING id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
         industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
-        status, engagement_entries, idea_entries, project_entries,
+        status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
     `

@@ -8,7 +8,8 @@ import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, C
 import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
-import { calculateProspectToneAverage, calculateProspectWeight, type ProspectScoreEntry } from "./lib/prospect-score-entries";
+import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
+import { opportunityToneAverage, opportunityWeight, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
 
 const PROJECT_TITLE_MAX = 40;
@@ -3035,6 +3036,7 @@ type AdminProspect = {
   engagement_entries: ProspectScoreEntry[];
   idea_entries: ProspectScoreEntry[];
   project_entries: ProspectScoreEntry[];
+  opportunity_entries: ProspectOpportunityEntry[];
   problem_statement: string;
   desired_outcomes: string;
   proposed_solution: string;
@@ -3093,6 +3095,7 @@ type ProspectFormData = {
   engagementEntries: ProspectScoreEntry[];
   ideaEntries: ProspectScoreEntry[];
   projectEntries: ProspectScoreEntry[];
+  opportunityEntries: ProspectOpportunityEntry[];
   problemStatement: string;
   desiredOutcomes: string;
   proposedSolution: string;
@@ -3106,7 +3109,7 @@ type ProspectFormData = {
 const emptyProspectForm = (): ProspectFormData => ({
   displayName: "", contactTitle: "", companyName: "", email: "", businessEmail: "", phone: "", businessPhone: "",
   industry: "", websiteUrl: "", facebookUrl: "", instagramUrl: "", linkedinUrl: "", xUrl: "", youtubeUrl: "", tiktokUrl: "", tools: [],
-  status: "discovery", engagementEntries: [], ideaEntries: [], projectEntries: [],
+  status: "discovery", engagementEntries: [], ideaEntries: [], projectEntries: [], opportunityEntries: [],
   problemStatement: "", desiredOutcomes: "", proposedSolution: "", ideas: "",
   decisionProcess: "", budgetRange: "", targetTimeline: "", nextStep: "", notes: "",
 });
@@ -3119,6 +3122,7 @@ const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   engagementEntries: (prospect.engagement_entries || []).map((entry) => ({ ...entry, initiated: entry.initiated || "osai" })),
   ideaEntries: (prospect.idea_entries || []).map((entry) => ({ ...entry, initiated: entry.initiated || "osai" })),
   projectEntries: prospect.project_entries || [],
+  opportunityEntries: prospect.opportunity_entries || [],
   problemStatement: prospect.problem_statement,
   desiredOutcomes: prospect.desired_outcomes, proposedSolution: prospect.proposed_solution, ideas: prospect.ideas,
   decisionProcess: prospect.decision_process, budgetRange: prospect.budget_range, targetTimeline: prospect.target_timeline,
@@ -3206,23 +3210,42 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
   );
 }
 
-function ProspectScoreEditor({ title, singular, value, onChange, showInitiated = false }: { title: string; singular: string; value: ProspectScoreEntry[]; onChange: (entries: ProspectScoreEntry[]) => void; showInitiated?: boolean }) {
-  const update = (id: string, next: Partial<ProspectScoreEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
-  const add = () => onChange([...value, { id: crypto.randomUUID(), label: "", tone: 0, ...(showInitiated ? { initiated: "osai" as const } : {}) }]);
+function ProspectOpportunityEditor({ value, onChange }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void }) {
+  const updateOpportunity = (id: string, next: Partial<ProspectOpportunityEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
+  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), idea: "", initiated: "osai", tone: 0, project: "", projectTone: 0, engagements: [] }]);
+  const addEngagement = (opportunity: ProspectOpportunityEntry) => updateOpportunity(opportunity.id, { engagements: [...opportunity.engagements, { id: crypto.randomUUID(), label: "", date: new Date().toISOString().slice(0, 10), initiated: "osai", tone: 0 }] });
   return (
-    <fieldset className="prospect-score-editor">
-      <legend>{title}</legend>
-      <div className="prospect-score-rows">
-        {value.map((entry, index) => (
-          <div className={`prospect-score-row${showInitiated ? " prospect-score-row-initiated" : ""}`} key={entry.id}>
-            <label>{singular}<input maxLength={500} placeholder={`Describe ${singular.toLowerCase()} ${index + 1}`} value={entry.label} onChange={(event) => update(entry.id, { label: event.target.value })} /></label>
-            {showInitiated && <label>Initiated<select aria-label={`${singular} ${index + 1} initiated by`} value={entry.initiated || "osai"} onChange={(event) => update(entry.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Client</option><option value="osai">OSai</option></select></label>}
-            <label>Tone<select aria-label={`${singular} ${index + 1} tone`} value={entry.tone} onChange={(event) => update(entry.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
-            <button type="button" aria-label={`Delete ${singular.toLowerCase()} ${index + 1}`} onClick={() => onChange(value.filter((item) => item.id !== entry.id))}><Trash2 /></button>
-          </div>
+    <fieldset className="prospect-opportunity-editor">
+      <legend>Ideas &amp; Projects</legend>
+      <p className="prospect-fieldset-help">Keep each idea separate. Assign its project when approved, and record dated engagements inside the idea.</p>
+      <div className="prospect-opportunity-cards">
+        {value.map((opportunity, index) => (
+          <section className="prospect-opportunity-card" key={opportunity.id}>
+            <header><strong>Idea {index + 1}</strong><button type="button" aria-label={`Delete idea ${index + 1}`} onClick={() => onChange(value.filter((entry) => entry.id !== opportunity.id))}><Trash2 /></button></header>
+            <div className="prospect-opportunity-fields">
+              <label>Idea<input maxLength={500} placeholder="Describe the opportunity" value={opportunity.idea} onChange={(event) => updateOpportunity(opportunity.id, { idea: event.target.value })} /></label>
+              <label>Initiated<select value={opportunity.initiated} onChange={(event) => updateOpportunity(opportunity.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
+              <label>Tone<select value={opportunity.tone} onChange={(event) => updateOpportunity(opportunity.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+              <label>Project<input maxLength={500} placeholder="Empty until this becomes a project" value={opportunity.project} onChange={(event) => updateOpportunity(opportunity.id, { project: event.target.value })} /></label>
+              <label>Project tone<select value={opportunity.projectTone} onChange={(event) => updateOpportunity(opportunity.id, { projectTone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+            </div>
+            <div className="prospect-opportunity-engagements">
+              <h3>Engagements</h3>
+              {opportunity.engagements.map((engagement, engagementIndex) => (
+                <div className="prospect-opportunity-engagement" key={engagement.id}>
+                  <label>Engagement<input maxLength={500} placeholder={`Describe engagement ${engagementIndex + 1}`} value={engagement.label} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, label: event.target.value } : entry) })} /></label>
+                  <label>Date<input type="date" value={engagement.date} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, date: event.target.value } : entry) })} /></label>
+                  <label>Initiated<select value={engagement.initiated || "osai"} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, initiated: event.target.value as "client" | "osai" } : entry) })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
+                  <label>Tone<select value={engagement.tone} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, tone: Number(event.target.value) as -1 | 0 | 1 } : entry) })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+                  <button type="button" aria-label={`Delete engagement ${engagementIndex + 1}`} onClick={() => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.filter((entry) => entry.id !== engagement.id) })}><Trash2 /></button>
+                </div>
+              ))}
+              <button className="prospect-add-tool" type="button" onClick={() => addEngagement(opportunity)}><Plus /> Add Engagement</button>
+            </div>
+          </section>
         ))}
       </div>
-      <button className="prospect-add-tool" type="button" onClick={add}><Plus /> Add {singular}</button>
+      <button className="prospect-add-tool" type="button" onClick={addOpportunity}><Plus /> Add Idea</button>
     </fieldset>
   );
 }
@@ -3233,6 +3256,7 @@ const cleanProspectForm = (form: ProspectFormData) => ({
   engagementEntries: form.engagementEntries.filter((entry) => entry.label.trim()),
   ideaEntries: form.ideaEntries.filter((entry) => entry.label.trim()),
   projectEntries: form.projectEntries.filter((entry) => entry.label.trim()),
+  opportunityEntries: form.opportunityEntries.map((opportunity) => ({ ...opportunity, idea: opportunity.idea.trim(), project: opportunity.project.trim(), engagements: opportunity.engagements.filter((entry) => entry.label.trim()) })).filter((opportunity) => opportunity.idea || opportunity.project || opportunity.engagements.length),
 });
 
 type ProspectView = "directory" | "pipeline" | "tasks" | "calendar";
@@ -3403,21 +3427,21 @@ function ProspectCalendar({ prospects, onOpen }: { prospects: AdminProspect[]; o
   );
 }
 
-type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage" | "created" | "updated";
-const prospectToneAverage = (prospect: AdminProspect) => calculateProspectToneAverage([prospect.engagement_entries, prospect.idea_entries, prospect.project_entries]);
-const prospectWeight = (prospect: AdminProspect) => calculateProspectWeight({ engagementEntries: prospect.engagement_entries, ideaEntries: prospect.idea_entries, projectEntries: prospect.project_entries });
+type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "projects" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage" | "created" | "updated";
+type ProspectDirectoryRow = { id: string; prospect: AdminProspect; opportunity: ProspectOpportunityEntry | null };
 const formatScore = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
-const prospectSortValue = (prospect: AdminProspect, key: ProspectSortKey): string | number => {
-  if (key === "weight") return prospectWeight(prospect);
-  if (key === "engagements") return prospect.engagement_entries.length;
-  if (key === "tone") return prospectToneAverage(prospect);
-  if (key === "idea") return prospect.idea_entries.length;
-  if (key === "project") return prospect.project_entries.length;
+const prospectSortValue = ({ prospect, opportunity }: ProspectDirectoryRow, key: ProspectSortKey): string | number => {
+  if (key === "weight") return opportunity ? opportunityWeight(opportunity) : 0;
+  if (key === "engagements") return opportunity?.engagements.length || 0;
+  if (key === "tone") return opportunity ? opportunityToneAverage(opportunity) : 0;
+  if (key === "idea") return opportunity?.idea ? 1 : 0;
+  if (key === "projects") return opportunity?.project ? 1 : 0;
+  if (key === "project") return opportunity?.project || "";
   if (key === "name") return prospect.display_name;
   if (key === "organization") return prospect.company_name;
   if (key === "phone") return prospect.business_phone || prospect.phone;
   if (key === "email") return prospect.business_email || prospect.email;
-  if (key === "opportunity") return prospect.ideas;
+  if (key === "opportunity") return opportunity?.idea || prospect.ideas;
   if (key === "created") return new Date(prospect.created_at).getTime();
   if (key === "updated") return new Date(prospect.updated_at).getTime();
   return prospect.status;
@@ -3431,27 +3455,31 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
   const [showScoringColumns, setShowScoringColumns] = useState(false);
   const [showDateColumns, setShowDateColumns] = useState(false);
-  const sorted = useMemo(() => prospects.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
-    const a = prospectSortValue(left.prospect, sort.key);
-    const b = prospectSortValue(right.prospect, sort.key);
+  const directoryRows = useMemo<ProspectDirectoryRow[]>(() => prospects.flatMap<ProspectDirectoryRow>((prospect) => prospect.opportunity_entries.length
+    ? prospect.opportunity_entries.map((opportunity): ProspectDirectoryRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))
+    : [{ id: `${prospect.id}:empty`, prospect, opportunity: null }]), [prospects]);
+  const sorted = useMemo(() => directoryRows.map((row, index) => ({ row, index })).sort((left, right) => {
+    const a = prospectSortValue(left.row, sort.key);
+    const b = prospectSortValue(right.row, sort.key);
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
-  }).map(({ prospect }) => prospect), [prospects, sort]);
+  }).map(({ row }) => row), [directoryRows, sort]);
   const columns: Array<{ key: ProspectSortKey; label: string }> = [
     { key: "project", label: "Project" }, { key: "stage", label: "Stage" }, { key: "opportunity", label: "Opportunity" },
     { key: "name", label: "Contact" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" },
     { key: "organization", label: "Organization" }, { key: "weight", label: "Weight" },
-    { key: "engagements", label: "Ngage" }, { key: "tone", label: "Tone" }, { key: "idea", label: "Idea" },
+    { key: "engagements", label: "Ngage" }, { key: "tone", label: "Tone" }, { key: "idea", label: "Idea" }, { key: "projects", label: "Projects" },
     { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
-  const scoringColumnKeys = new Set<ProspectSortKey>(["weight", "engagements", "tone", "idea"]);
+  const scoringColumnKeys = new Set<ProspectSortKey>(["weight", "engagements", "tone", "idea", "projects"]);
   const dateColumnKeys = new Set<ProspectSortKey>(["created", "updated"]);
   const visibleColumns = columns.filter(({ key }) => (showScoringColumns || !scoringColumnKeys.has(key)) && (showDateColumns || !dateColumnKeys.has(key)));
   const summary = useMemo(() => {
-    const engagements = prospects.reduce((total, prospect) => total + prospect.engagement_entries.length, 0);
-    const ideas = prospects.reduce((total, prospect) => total + prospect.idea_entries.length, 0);
-    const projects = prospects.reduce((total, prospect) => total + prospect.project_entries.length, 0);
-    const tone = calculateProspectToneAverage(prospects.flatMap((prospect) => [prospect.engagement_entries, prospect.idea_entries, prospect.project_entries]));
+    const opportunities = prospects.flatMap((prospect) => prospect.opportunity_entries);
+    const engagements = opportunities.reduce((total, opportunity) => total + opportunity.engagements.length, 0);
+    const ideas = opportunities.filter((opportunity) => opportunity.idea).length;
+    const projects = opportunities.filter((opportunity) => opportunity.project).length;
+    const tone = opportunities.length ? opportunities.reduce((total, opportunity) => total + opportunityToneAverage(opportunity), 0) / opportunities.length : 0;
     return { prospects: prospects.length, engagements, ideas, projects, tone };
   }, [prospects]);
   const columnHelp: Partial<Record<ProspectSortKey, string>> = {
@@ -3459,7 +3487,8 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     engagements: "Ngage is the number of prospect engagements",
     tone: "Tone is the average of all thumbs up (+1), neutral (0), and thumbs down (−1) entries",
     idea: "Idea is the number of ideas listed for this prospect",
-    project: "Project is the number of projects listed for this prospect",
+    projects: "Projects is the project count for this idea entry",
+    project: "Project is the project associated with this idea",
   };
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
@@ -3477,27 +3506,28 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
           <div className="prospect-column-heading">
             <button className="prospect-sort-button" type="button" onClick={() => changeSort(key)} title={columnHelp[key] || `Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button>
             {key === "organization" && <span className="prospect-column-toggles">
-              <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Weight, Ngage, Tone, and Idea" : "Show Weight, Ngage, Tone, and Idea"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>
+              <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Weight, Ngage, Tone, Idea, and Projects" : "Show Weight, Ngage, Tone, Idea, and Projects"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>
               <button className="prospect-date-toggle" type="button" aria-expanded={showDateColumns} aria-label={showDateColumns ? "Collapse date columns" : "Expand date columns"} title={showDateColumns ? "Hide Created and Updated" : "Show Created and Updated"} onClick={() => setShowDateColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>
             </span>}
           </div>
         </th>)}</tr></thead>
-        <tbody>{sorted.map((prospect) => {
+        <tbody>{sorted.map(({ id, prospect, opportunity: rowOpportunity }) => {
           const phone = prospect.business_phone || prospect.phone;
           const email = prospect.business_email || prospect.email;
-          const opportunity = prospect.ideas;
-          return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
-            <td className="prospect-col prospect-col-project">{prospect.project_entries.length}</td>
+          const opportunity = rowOpportunity?.idea || prospect.ideas;
+          return <tr key={id} onClick={() => onOpen(prospect.id)}>
+            <td className="prospect-col prospect-col-project">{rowOpportunity?.project || "—"}</td>
             <td className="prospect-col prospect-col-stage">{prospect.status}</td>
             <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td>
             <td className="prospect-col prospect-col-name"><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td className="prospect-col prospect-col-phone">{phone || "—"}</td>
             <td className="prospect-col prospect-col-email">{email || "—"}</td>
             <td className="prospect-col prospect-col-organization">{prospect.company_name || "—"}</td>
-            {showScoringColumns && <><td className="prospect-col prospect-col-weight"><strong>{formatScore(prospectWeight(prospect))}</strong></td>
-            <td className="prospect-col prospect-col-engagements">{prospect.engagement_entries.length}</td>
-            <td className="prospect-col prospect-col-tone">{formatScore(prospectToneAverage(prospect))}</td>
-            <td className="prospect-col prospect-col-idea">{prospect.idea_entries.length}</td></>}
+            {showScoringColumns && <><td className="prospect-col prospect-col-weight"><strong>{formatScore(rowOpportunity ? opportunityWeight(rowOpportunity) : 0)}</strong></td>
+            <td className="prospect-col prospect-col-engagements">{rowOpportunity?.engagements.length || 0}</td>
+            <td className="prospect-col prospect-col-tone">{formatScore(rowOpportunity ? opportunityToneAverage(rowOpportunity) : 0)}</td>
+            <td className="prospect-col prospect-col-idea">{rowOpportunity?.idea ? 1 : 0}</td>
+            <td className="prospect-col prospect-col-projects">{rowOpportunity?.project ? 1 : 0}</td></>}
             {showDateColumns && <><td className="prospect-col prospect-col-created"><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
             <td className="prospect-col prospect-col-updated"><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td></>}
           </tr>;
@@ -3630,7 +3660,6 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
               <label>Problem to solve<textarea maxLength={4000} rows={4} value={form.problemStatement} onChange={(event) => setForm({ ...form, problemStatement: event.target.value })} /></label>
               <label>Desired outcomes<textarea maxLength={4000} rows={4} value={form.desiredOutcomes} onChange={(event) => setForm({ ...form, desiredOutcomes: event.target.value })} /></label>
               <label>Proposed solution<textarea maxLength={4000} rows={4} value={form.proposedSolution} onChange={(event) => setForm({ ...form, proposedSolution: event.target.value })} /></label>
-              <label>Ideas / opportunities<textarea maxLength={4000} rows={4} value={form.ideas} onChange={(event) => setForm({ ...form, ideas: event.target.value })} /></label>
               <label>Decision process<textarea maxLength={4000} rows={3} value={form.decisionProcess} onChange={(event) => setForm({ ...form, decisionProcess: event.target.value })} /></label>
               <label>Next step<textarea maxLength={4000} rows={3} value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label>
               <label>Budget range<input maxLength={120} value={form.budgetRange} onChange={(event) => setForm({ ...form, budgetRange: event.target.value })} /></label>
@@ -3638,9 +3667,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={4} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
-          <ProspectScoreEditor title="Engagements" singular="Engagement" value={form.engagementEntries} onChange={(engagementEntries) => setForm({ ...form, engagementEntries })} showInitiated />
-          <ProspectScoreEditor title="Ideas" singular="Idea" value={form.ideaEntries} onChange={(ideaEntries) => setForm({ ...form, ideaEntries })} showInitiated />
-          <ProspectScoreEditor title="Projects" singular="Project" value={form.projectEntries} onChange={(projectEntries) => setForm({ ...form, projectEntries })} />
+          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
           <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Contact"}</button></div>
         </form>
       )}
@@ -3737,15 +3764,12 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
               <label>Problem to solve<textarea maxLength={4000} rows={5} value={form.problemStatement} onChange={(event) => setForm({ ...form, problemStatement: event.target.value })} /></label>
               <label>Desired outcomes<textarea maxLength={4000} rows={5} value={form.desiredOutcomes} onChange={(event) => setForm({ ...form, desiredOutcomes: event.target.value })} /></label>
               <label>Proposed solution<textarea maxLength={4000} rows={5} value={form.proposedSolution} onChange={(event) => setForm({ ...form, proposedSolution: event.target.value })} /></label>
-              <label>Ideas / opportunities<textarea maxLength={4000} rows={5} value={form.ideas} onChange={(event) => setForm({ ...form, ideas: event.target.value })} /></label>
               <label>Decision process<textarea maxLength={4000} rows={4} value={form.decisionProcess} onChange={(event) => setForm({ ...form, decisionProcess: event.target.value })} /></label>
               <label>Next step<textarea maxLength={4000} rows={4} value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label>
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={5} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
-          <ProspectScoreEditor title="Engagements" singular="Engagement" value={form.engagementEntries} onChange={(engagementEntries) => setForm({ ...form, engagementEntries })} showInitiated />
-          <ProspectScoreEditor title="Ideas" singular="Idea" value={form.ideaEntries} onChange={(ideaEntries) => setForm({ ...form, ideaEntries })} showInitiated />
-          <ProspectScoreEditor title="Projects" singular="Project" value={form.projectEntries} onChange={(projectEntries) => setForm({ ...form, projectEntries })} />
+          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
           <div className="prospect-detail-actions">
             <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Prospect"}</button>
             {prospect.website_url && <a href={prospect.website_url} target="_blank" rel="noreferrer">Visit website <ArrowRight /></a>}
