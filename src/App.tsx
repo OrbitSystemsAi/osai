@@ -3215,10 +3215,11 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
   );
 }
 
-function ProspectOpportunityEditor({ value, onChange }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void }) {
+function ProspectOpportunityEditor({ value, onChange, projects }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void; projects: AdminProjectOption[] }) {
   const updateOpportunity = (id: string, next: Partial<ProspectOpportunityEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
   const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), idea: "", initiated: "osai", tone: 0, project: "", projectTone: 0, engagements: [] }]);
   const addEngagement = (opportunity: ProspectOpportunityEntry) => updateOpportunity(opportunity.id, { engagements: [...opportunity.engagements, { id: crypto.randomUUID(), label: "", date: new Date().toISOString().slice(0, 10), initiated: "osai", tone: 0 }] });
+  const projectOptions = useMemo(() => [...projects].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" })), [projects]);
   return (
     <fieldset className="prospect-opportunity-editor">
       <legend>Ideas &amp; Projects</legend>
@@ -3231,7 +3232,7 @@ function ProspectOpportunityEditor({ value, onChange }: { value: ProspectOpportu
               <label>Idea<input maxLength={500} placeholder="Describe the opportunity" value={opportunity.idea} onChange={(event) => updateOpportunity(opportunity.id, { idea: event.target.value })} /></label>
               <label>Initiated<select value={opportunity.initiated} onChange={(event) => updateOpportunity(opportunity.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
               <label>Tone<select value={opportunity.tone} onChange={(event) => updateOpportunity(opportunity.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
-              <label>Project<input maxLength={500} placeholder="Empty until this becomes a project" value={opportunity.project} onChange={(event) => updateOpportunity(opportunity.id, { project: event.target.value })} /></label>
+              <label>Project<select value={opportunity.project} onChange={(event) => updateOpportunity(opportunity.id, { project: event.target.value })}><option value="">No project assigned</option>{opportunity.project && !projectOptions.some((project) => project.name === opportunity.project) && <option value={opportunity.project}>Legacy: {opportunity.project}</option>}{projectOptions.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}</select></label>
               <label>Project tone<select value={opportunity.projectTone} onChange={(event) => updateOpportunity(opportunity.id, { projectTone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
             </div>
             <div className="prospect-opportunity-engagements">
@@ -3775,6 +3776,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
 function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: string) => void; onOpenTeam: (teamId: string) => void }) {
   const [prospects, setProspects] = useState<AdminProspect[]>([]);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
+  const [projectOptions, setProjectOptions] = useState<AdminProjectOption[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [activeView, setActiveView] = useState<ProspectView>(() => {
@@ -3786,9 +3788,10 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
   const [form, setForm] = useState<ProspectFormData>(emptyProspectForm);
   const load = async () => {
     try {
-      const [data, toolsData] = await Promise.all([adminRequest("/api/admin/prospects"), adminRequest("/api/admin/tools")]);
+      const [data, toolsData, projectsData] = await Promise.all([adminRequest("/api/admin/prospects"), adminRequest("/api/admin/tools"), adminRequest("/api/admin/projects")]);
       setProspects(data.prospects);
       setToolDictionary(toolsData.tools);
+      setProjectOptions(projectsData.projects.map((project: AdminProject) => ({ id: project.id, name: project.name })));
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load prospects.");
@@ -3909,7 +3912,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={4} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
-          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
+          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} projects={projectOptions} />
           <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : activeView === "network" ? "Add Connection" : "Add Contact"}</button></div>
         </form>
       )}
@@ -3927,6 +3930,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
 function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; onBack: () => void }) {
   const [prospect, setProspect] = useState<AdminProspect | null>(null);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
+  const [projectOptions, setProjectOptions] = useState<AdminProjectOption[]>([]);
   const [form, setForm] = useState<ProspectFormData>(emptyProspectForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -3934,10 +3938,11 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
   const [message, setMessage] = useState("Loading prospect…");
   useEffect(() => {
     let active = true;
-    Promise.all([adminRequest(`/api/admin/prospects/${prospectId}`), adminRequest("/api/admin/tools")]).then(([{ prospect: result }, toolsData]) => {
+    Promise.all([adminRequest(`/api/admin/prospects/${prospectId}`), adminRequest("/api/admin/tools"), adminRequest("/api/admin/projects")]).then(([{ prospect: result }, toolsData, projectsData]) => {
       if (!active) return;
       setProspect(result);
       setToolDictionary(toolsData.tools);
+      setProjectOptions(projectsData.projects.map((project: AdminProject) => ({ id: project.id, name: project.name })));
       setForm(prospectFormFromApi(result));
       setMessage("");
     }).catch((error) => active && setMessage(error instanceof Error ? error.message : "Could not load the prospect."));
@@ -4014,7 +4019,7 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={5} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
-          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
+          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} projects={projectOptions} />
           <div className="prospect-detail-actions">
             <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Prospect"}</button>
             {prospect.website_url && <a href={prospect.website_url} target="_blank" rel="noreferrer">Visit website <ArrowRight /></a>}
