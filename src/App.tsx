@@ -3918,7 +3918,10 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
-      {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
+      {activeView === "pipeline" && <>
+        <div className="prospect-directory-actions prospect-directory-actions-spacer" aria-hidden="true"><span /></div>
+        <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />
+      </>}
       {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
       {activeView === "network" && <ProspectNetworkPage prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
