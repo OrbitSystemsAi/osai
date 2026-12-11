@@ -11,6 +11,7 @@ import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib
 import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
 import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
+import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -2943,6 +2944,7 @@ type AdminProject = {
 type AdminProjectDetail = AdminProject & {
   image_url: string;
   industry: string;
+  team_function: ProspectTeamFunction;
   category: string;
   sub_category: string;
   user_goal: number;
@@ -3025,6 +3027,7 @@ type AdminProspect = {
   business_phone: string;
   website_url: string;
   industry: string;
+  team_function: ProspectTeamFunction;
   facebook_url: string;
   instagram_url: string;
   linkedin_url: string;
@@ -3084,6 +3087,7 @@ type ProspectFormData = {
   businessPhone: string;
   websiteUrl: string;
   industry: string;
+  teamFunction: ProspectTeamFunction;
   facebookUrl: string;
   instagramUrl: string;
   linkedinUrl: string;
@@ -3108,7 +3112,7 @@ type ProspectFormData = {
 };
 const emptyProspectForm = (): ProspectFormData => ({
   displayName: "", contactTitle: "", companyName: "", email: "", businessEmail: "", phone: "", businessPhone: "",
-  industry: "", websiteUrl: "", facebookUrl: "", instagramUrl: "", linkedinUrl: "", xUrl: "", youtubeUrl: "", tiktokUrl: "", tools: [],
+  industry: "", teamFunction: "", websiteUrl: "", facebookUrl: "", instagramUrl: "", linkedinUrl: "", xUrl: "", youtubeUrl: "", tiktokUrl: "", tools: [],
   status: "discovery", engagementEntries: [], ideaEntries: [], projectEntries: [], opportunityEntries: [],
   problemStatement: "", desiredOutcomes: "", proposedSolution: "", ideas: "",
   decisionProcess: "", budgetRange: "", targetTimeline: "", nextStep: "", notes: "",
@@ -3116,7 +3120,7 @@ const emptyProspectForm = (): ProspectFormData => ({
 const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   displayName: prospect.display_name, contactTitle: prospect.contact_title, companyName: prospect.company_name,
   email: prospect.email, businessEmail: prospect.business_email, phone: normalizeUsPhone(prospect.phone) ?? prospect.phone, businessPhone: normalizeUsPhone(prospect.business_phone) ?? prospect.business_phone,
-  industry: prospect.industry || "", websiteUrl: prospect.website_url, facebookUrl: prospect.facebook_url || "", instagramUrl: prospect.instagram_url || "",
+  industry: prospect.industry || "", teamFunction: prospect.team_function || "", websiteUrl: prospect.website_url, facebookUrl: prospect.facebook_url || "", instagramUrl: prospect.instagram_url || "",
   linkedinUrl: prospect.linkedin_url || "", xUrl: prospect.x_url || "", youtubeUrl: prospect.youtube_url || "", tiktokUrl: prospect.tiktok_url || "",
   tools: prospect.tools || [], status: prospect.status,
   engagementEntries: (prospect.engagement_entries || []).map((entry) => ({ ...entry, initiated: entry.initiated || "osai" })),
@@ -3259,10 +3263,11 @@ const cleanProspectForm = (form: ProspectFormData) => ({
   opportunityEntries: form.opportunityEntries.map((opportunity) => ({ ...opportunity, idea: opportunity.idea.trim(), project: opportunity.project.trim(), engagements: opportunity.engagements.filter((entry) => entry.label.trim()) })).filter((opportunity) => opportunity.idea || opportunity.project || opportunity.engagements.length),
 });
 
-type ProspectView = "directory" | "pipeline" | "tasks" | "calendar";
+type ProspectView = "directory" | "pipeline" | "team" | "tasks" | "calendar";
 const prospectViews: Array<{ id: ProspectView; label: string }> = [
   { id: "directory", label: "Contact" },
   { id: "pipeline", label: "Pipeline" },
+  { id: "team", label: "Team" },
   { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
 ];
@@ -3314,6 +3319,55 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
         );
       })}
     </div>
+  );
+}
+
+type ProspectTeamSortKey = "function" | "name" | "title" | "organization" | "phone" | "email" | "updated";
+
+function ProspectTeamTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+  const [sort, setSort] = useState<{ key: ProspectTeamSortKey; direction: "asc" | "desc" }>({ key: "function", direction: "asc" });
+  const team = useMemo(() => prospects.filter((prospect) => prospect.team_function), [prospects]);
+  const sortValue = (prospect: AdminProspect, key: ProspectTeamSortKey) => {
+    if (key === "function") return prospect.team_function ? prospectTeamFunctionLabels[prospect.team_function] : "";
+    if (key === "name") return prospect.display_name;
+    if (key === "title") return prospect.contact_title;
+    if (key === "organization") return prospect.company_name;
+    if (key === "phone") return prospect.business_phone || prospect.phone;
+    if (key === "email") return prospect.business_email || prospect.email;
+    return new Date(prospect.updated_at).getTime();
+  };
+  const sorted = useMemo(() => team.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
+    const a = sortValue(left.prospect, sort.key); const b = sortValue(right.prospect, sort.key);
+    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
+  }).map(({ prospect }) => prospect), [team, sort]);
+  const changeSort = (key: ProspectTeamSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+  const columns: Array<{ key: ProspectTeamSortKey; label: string }> = [
+    { key: "function", label: "Function" }, { key: "name", label: "Contact" }, { key: "title", label: "Title / Role" },
+    { key: "organization", label: "Organization" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" }, { key: "updated", label: "Updated" },
+  ];
+  const count = (teamFunction: Exclude<ProspectTeamFunction, "">) => team.filter((prospect) => prospect.team_function === teamFunction).length;
+  return (
+    <section className="prospect-team-body" aria-label="Team directory">
+      <div className="prospect-summary-grid" aria-label="Team summary">
+        <article><span>Total Team</span><strong>{team.length}</strong></article>
+        <article><span>Sales Affiliates</span><strong>{count("sales_affiliate")}</strong></article>
+        <article><span>Venture Partners</span><strong>{count("venture_partner")}</strong></article>
+        <article><span>Advisors</span><strong>{count("advisor")}</strong></article>
+        <article><span>Delivery Partners</span><strong>{count("delivery_partner")}</strong></article>
+      </div>
+      <div className="prospect-team-list" role="region" aria-label="Sortable team directory" tabIndex={0}>
+        <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
+          <tbody>{sorted.map((prospect) => <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
+            <td>{prospect.team_function ? prospectTeamFunctionLabels[prospect.team_function] : "—"}</td>
+            <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
+            <td>{prospect.contact_title || "—"}</td><td>{prospect.company_name || "—"}</td>
+            <td>{prospect.business_phone || prospect.phone || "—"}</td><td>{prospect.business_email || prospect.email || "—"}</td>
+            <td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
+          </tr>)}</tbody></table>
+        {!sorted.length && <p className="project-directory-empty">No team contacts found. Assign a Team Function from a contact record.</p>}
+      </div>
+    </section>
   );
 }
 
@@ -3613,7 +3667,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
     }
   };
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleProspects = prospects.filter((prospect) => !normalizedQuery || [prospect.display_name, prospect.contact_title, prospect.company_name, prospect.industry, prospect.email, prospect.business_email, prospect.phone, prospect.business_phone, prospect.website_url, prospect.facebook_url, prospect.instagram_url, prospect.linkedin_url, prospect.x_url, prospect.youtube_url, prospect.tiktok_url, prospect.status, prospect.problem_statement, prospect.desired_outcomes, prospect.proposed_solution, prospect.ideas, prospect.next_step, prospect.notes].join(" ").toLowerCase().includes(normalizedQuery));
+  const visibleProspects = prospects.filter((prospect) => !normalizedQuery || [prospect.display_name, prospect.contact_title, prospect.company_name, prospect.industry, prospect.team_function, prospect.email, prospect.business_email, prospect.phone, prospect.business_phone, prospect.website_url, prospect.facebook_url, prospect.instagram_url, prospect.linkedin_url, prospect.x_url, prospect.youtube_url, prospect.tiktok_url, prospect.status, prospect.problem_statement, prospect.desired_outcomes, prospect.proposed_solution, prospect.ideas, prospect.next_step, prospect.notes].join(" ").toLowerCase().includes(normalizedQuery));
   return (
     <>
       <PageHead title="Directory" intro="" bar={(
@@ -3629,7 +3683,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label={activeView === "tasks" ? "Search tasks" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
           </div>
         </div>
@@ -3646,6 +3700,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
               <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
+              <label>Team function<select value={form.teamFunction} onChange={(event) => setForm({ ...form, teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not on team</option>{Object.entries(prospectTeamFunctionLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
             </div>
           </fieldset>
           <fieldset>
@@ -3680,6 +3735,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
+      {activeView === "team" && <ProspectTeamTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>
@@ -3746,6 +3802,7 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
               <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
+              <label>Team function<select value={form.teamFunction} onChange={(event) => setForm({ ...form, teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not on team</option>{Object.entries(prospectTeamFunctionLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
             </div>
           </fieldset>
           <fieldset>

@@ -5,6 +5,7 @@ import { normalizeProspectContactRecord, normalizeUsPhone, normalizeWebsiteUrl }
 import { parseProspectTools } from '../../../../../src/lib/tools'
 import { parseProspectScoreEntries } from '../../../../../src/lib/prospect-score-entries'
 import { legacyScoreEntries, parseProspectOpportunities } from '../../../../../src/lib/prospect-opportunities'
+import { parseProspectTeamFunction } from '../../../../../src/lib/prospect-team'
 import { getProspectTools, syncProspectTools } from '../../../../../src/server/prospect-tools'
 
 export const runtime = 'nodejs'
@@ -20,7 +21,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!UUID_PATTERN.test(id)) return NextResponse.json({ error: 'PROSPECT_NOT_FOUND' }, { status: 404 })
     const rows = await db()`
       SELECT id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
-        industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
+        industry, team_function, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
         status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
@@ -51,6 +52,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       businessPhone?: string
       websiteUrl?: string
       industry?: string
+      teamFunction?: unknown
       facebookUrl?: string
       instagramUrl?: string
       linkedinUrl?: string
@@ -83,6 +85,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const businessPhone = normalizeUsPhone(body.businessPhone || '')
     const websiteUrl = normalizeWebsiteUrl(body.websiteUrl || '')
     const industry = body.industry?.trim() || ''
+    const teamFunction = parseProspectTeamFunction(body.teamFunction)
     const socialUrls = {
       facebookUrl: normalizeWebsiteUrl(body.facebookUrl || ''), instagramUrl: normalizeWebsiteUrl(body.instagramUrl || ''),
       linkedinUrl: normalizeWebsiteUrl(body.linkedinUrl || ''), xUrl: normalizeWebsiteUrl(body.xUrl || ''),
@@ -121,7 +124,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const notes = body.notes?.trim() || ''
     const discoveryFields = [problemStatement, desiredOutcomes, proposedSolution, ideas, decisionProcess, nextStep, notes]
     if (tools === null) return NextResponse.json({ error: 'Enter up to 50 valid tools with names and notes within the allowed lengths.' }, { status: 400 })
-    if (!displayName || displayName.length > 120 || contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || !STATUSES.includes(status) || opportunityEntries === null || engagementEntries === null || ideaEntries === null || projectEntries === null) {
+    if (!displayName || displayName.length > 120 || contactTitle.length > 120 || companyName.length > 160 || industry.length > 160 || teamFunction === null || email.length > 254 || businessEmail.length > 254 || [websiteUrl, ...Object.values(socialUrls)].some(value => (value?.length || 0) > 2048) || budgetRange.length > 120 || targetTimeline.length > 120 || discoveryFields.some(value => value.length > 4000) || !STATUSES.includes(status) || opportunityEntries === null || engagementEntries === null || ideaEntries === null || projectEntries === null) {
       return NextResponse.json({ error: 'INVALID_PROSPECT' }, { status: 400 })
     }
     if (email && !EMAIL_PATTERN.test(email)) return NextResponse.json({ error: 'Enter a valid email address or leave the email blank.' }, { status: 400 })
@@ -133,7 +136,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const rows = await sql`
       UPDATE prospects SET display_name = ${displayName}, contact_title = ${contactTitle}, company_name = ${companyName},
         email = ${email}, business_email = ${businessEmail}, phone = ${phone}, business_phone = ${businessPhone},
-        industry = ${industry}, website_url = ${websiteUrl}, facebook_url = ${socialUrls.facebookUrl},
+        industry = ${industry}, team_function = ${teamFunction}, website_url = ${websiteUrl}, facebook_url = ${socialUrls.facebookUrl},
         instagram_url = ${socialUrls.instagramUrl}, linkedin_url = ${socialUrls.linkedinUrl}, x_url = ${socialUrls.xUrl},
         youtube_url = ${socialUrls.youtubeUrl}, tiktok_url = ${socialUrls.tiktokUrl}, status = ${status},
         engagement_entries = ${JSON.stringify(engagementEntries)}::jsonb, idea_entries = ${JSON.stringify(ideaEntries)}::jsonb,
@@ -144,7 +147,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         next_step = ${nextStep}, notes = ${notes}, updated_at = now()
       WHERE id = ${id}::uuid
       RETURNING id, display_name, contact_title, company_name, email, business_email, phone, business_phone,
-        industry, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
+        industry, team_function, website_url, facebook_url, instagram_url, linkedin_url, x_url, youtube_url, tiktok_url,
         status, engagement_entries, idea_entries, project_entries, opportunity_entries,
         problem_statement, desired_outcomes, proposed_solution, ideas,
         decision_process, budget_range, target_timeline, next_step, notes, created_at, updated_at
