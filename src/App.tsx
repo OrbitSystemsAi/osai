@@ -27,7 +27,6 @@ type MemberNavItem = {
 };
 const memberNav: MemberNavItem[] = [
   { slug: "pulse", label: "Pulse", icon: Activity },
-  { slug: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { slug: "projects", label: "Projects", icon: FolderKanban },
   { slug: "legal", label: "Legal", icon: FileCheck2 },
   { slug: "beta-programs", label: "Beta Programs", icon: FlaskConical },
@@ -5948,7 +5947,14 @@ function MemberHub() {
   };
   const adminPrimaryNav = memberNav.filter(({ slug }) => !["legal", "beta-programs"].includes(slug));
   const visibleNav = role === "admin"
-    ? [...adminPrimaryNav.slice(0, 2), ...adminAudienceNav, ...adminPrimaryNav.slice(2, 3), adminToolsNavItem, ...adminPrimaryNav.slice(3), ...sidebarUtilityNav.filter(({ slug }) => slug !== "profile")]
+    ? [
+        ...adminPrimaryNav.filter(({ slug }) => slug === "pulse"),
+        ...adminAudienceNav,
+        ...adminPrimaryNav.filter(({ slug }) => slug === "projects"),
+        adminToolsNavItem,
+        ...adminPrimaryNav.filter(({ slug }) => !["pulse", "projects"].includes(slug)),
+        ...sidebarUtilityNav.filter(({ slug }) => slug !== "profile"),
+      ]
     : [...memberNav, ...sidebarUtilityNav];
   const isAdminPage = role === "admin" && adminNav.some(({ slug }) => slug === page);
   const adminPageTitle = page === "admin-profile" ? "Profile & Security" : adminNav.find(({ slug }) => slug === page)?.label || "Admin";
