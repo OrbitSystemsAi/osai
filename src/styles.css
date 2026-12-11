@@ -871,7 +871,7 @@ body.modal-open { overflow:hidden; }
 /* Contact details use the same page rhythm as the Directory views while remaining editable. */
 .prospect-detail-toolbar{justify-content:flex-start}
 .prospect-detail-overview{padding-top:10px}
-.prospect-detail-back-row{display:flex;min-height:36px;margin:0 0 8px}
+.prospect-detail-back-row{display:flex;min-height:36px;margin:-28px 0 8px}
 .prospect-detail-back-row>button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid #ff7a00;border-radius:10px;background:#fff;color:#ff7a00;font:700 11px/1 Manrope,sans-serif;cursor:pointer;text-transform:uppercase}
 .prospect-detail-back-row>button:hover,.prospect-detail-back-row>button:focus-visible{background:#fff7f0;outline:0}
 .prospect-detail-back-row svg{width:14px;height:14px}
