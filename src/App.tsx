@@ -3264,11 +3264,12 @@ const cleanProspectForm = (form: ProspectFormData) => ({
   opportunityEntries: form.opportunityEntries.map((opportunity) => ({ ...opportunity, idea: opportunity.idea.trim(), project: opportunity.project.trim(), engagements: opportunity.engagements.filter((entry) => entry.label.trim()) })).filter((opportunity) => opportunity.idea || opportunity.project || opportunity.engagements.length),
 });
 
-type ProspectView = "directory" | "pipeline" | "team" | "tasks" | "calendar";
+type ProspectView = "directory" | "pipeline" | "team" | "network" | "tasks" | "calendar";
 const prospectViews: Array<{ id: ProspectView; label: string }> = [
   { id: "directory", label: "Contact" },
   { id: "pipeline", label: "Pipeline" },
   { id: "team", label: "Team" },
+  { id: "network", label: "Network" },
   { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
 ];
@@ -3382,6 +3383,65 @@ function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?:
       </table>
     </div>
     {!message && !visible.length && <p className="project-directory-empty">{isAdmin ? "No Ideas or Projects are available for Team planning." : "You do not have an assigned Idea or Project Team yet."}</p>}
+  </section>;
+}
+
+type NetworkSortKey = "function" | "name" | "organization" | "title" | "phone" | "email" | "industry" | "updated";
+
+function ProspectNetworkPage({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+  const [sort, setSort] = useState<{ key: NetworkSortKey; direction: "asc" | "desc" }>({ key: "name", direction: "asc" });
+  const networkProspects = useMemo(() => prospects.filter((prospect) => prospect.team_function && prospect.team_function !== "internal_team"), [prospects]);
+  const value = (prospect: AdminProspect, key: NetworkSortKey): string | number => {
+    if (key === "function") return prospectTeamFunctionLabels[prospect.team_function as Exclude<ProspectTeamFunction, "">] || "Other";
+    if (key === "name") return prospect.display_name;
+    if (key === "organization") return prospect.company_name;
+    if (key === "title") return prospect.contact_title;
+    if (key === "phone") return prospect.business_phone || prospect.phone;
+    if (key === "email") return prospect.business_email || prospect.email;
+    if (key === "industry") return prospect.industry;
+    return new Date(prospect.updated_at).getTime();
+  };
+  const sorted = useMemo(() => networkProspects.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
+    const a = value(left.prospect, sort.key);
+    const b = value(right.prospect, sort.key);
+    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
+  }).map(({ prospect }) => prospect), [networkProspects, sort]);
+  const summary = useMemo(() => ({
+    total: networkProspects.length,
+    sales: networkProspects.filter((prospect) => prospect.team_function === "sales_affiliate").length,
+    venture: networkProspects.filter((prospect) => prospect.team_function === "venture_partner").length,
+    advisors: networkProspects.filter((prospect) => prospect.team_function === "advisor").length,
+    delivery: networkProspects.filter((prospect) => prospect.team_function === "delivery_partner").length,
+  }), [networkProspects]);
+  const columns = [
+    ["function", "Function"], ["name", "Contact"], ["organization", "Organization"], ["title", "Title / Role"],
+    ["phone", "Phone"], ["email", "Email"], ["industry", "Industry"], ["updated", "Updated"],
+  ] as const;
+  const changeSort = (key: NetworkSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+  return <section className="prospect-network-body" aria-label="OSai relationship network">
+    <div className="prospect-summary-grid" aria-label="Network summary">
+      <article><span>Total Network</span><strong>{summary.total}</strong></article>
+      <article><span>Sales Affiliates</span><strong>{summary.sales}</strong></article>
+      <article><span>Venture Partners</span><strong>{summary.venture}</strong></article>
+      <article><span>Advisors</span><strong>{summary.advisors}</strong></article>
+      <article><span>Delivery Partners</span><strong>{summary.delivery}</strong></article>
+    </div>
+    <div className="prospect-team-list prospect-network-list" role="region" aria-label="Sortable network directory" tabIndex={0}>
+      <table>
+        <thead><tr>{columns.map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={`Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
+        <tbody>{sorted.map((prospect) => {
+          const phone = prospect.business_phone || prospect.phone;
+          const email = prospect.business_email || prospect.email;
+          return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
+            <td>{prospectTeamFunctionLabels[prospect.team_function as Exclude<ProspectTeamFunction, "">] || "Other"}</td>
+            <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
+            <td>{prospect.company_name || "—"}</td><td>{prospect.contact_title || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td><td>{prospect.industry || "—"}</td><td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    {!networkProspects.length && <p className="project-directory-empty">No Network contacts found.</p>}
   </section>;
 }
 
@@ -3737,7 +3797,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
   const toggleCreateForm = () => {
     setShowForm((open) => {
       const nextOpen = !open;
-      if (nextOpen) setForm(activeView === "team" ? { ...emptyProspectForm(), teamFunction: "internal_team" } : emptyProspectForm());
+      if (nextOpen) setForm(activeView === "network" ? { ...emptyProspectForm(), teamFunction: "other" } : emptyProspectForm());
       return nextOpen;
     });
   };
@@ -3787,13 +3847,13 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : activeView === "network" ? "Search network" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : activeView === "network" ? "Search Network" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
           </div>
         </div>
       )} />
-      {(activeView === "directory" || activeView === "team") && <div className="prospect-directory-actions">
-        <button type="button" aria-expanded={activeView === "directory" ? showForm : undefined} onClick={activeView === "team" ? () => onOpenTeam("new") : toggleCreateForm}>{activeView === "directory" && showForm ? <X /> : <Plus />}{activeView === "directory" && showForm ? "Cancel" : activeView === "team" ? "Colleague" : "Contact"}</button>
+      {(activeView === "directory" || activeView === "team" || activeView === "network") && <div className="prospect-directory-actions">
+        <button type="button" aria-expanded={activeView === "directory" || activeView === "network" ? showForm : undefined} onClick={activeView === "team" ? () => onOpenTeam("new") : toggleCreateForm}>{(activeView === "directory" || activeView === "network") && showForm ? <X /> : <Plus />}{(activeView === "directory" || activeView === "network") && showForm ? "Cancel" : activeView === "team" ? "Colleague" : activeView === "network" ? "Connection" : "Contact"}</button>
       </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
@@ -3833,13 +3893,14 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
             </div>
           </fieldset>
           <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
-          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : activeView === "team" ? "Add Colleague" : "Add Contact"}</button></div>
+          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : activeView === "network" ? "Add Connection" : "Add Contact"}</button></div>
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
       {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
+      {activeView === "network" && <ProspectNetworkPage prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>

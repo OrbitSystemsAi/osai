@@ -102,6 +102,15 @@ The Team is the union of:
 2. the project's assigned primary Owner, included automatically with the role **Owner**;
 3. requested or assigned Members, included with their project role and current access state.
 
+### Directory Network view
+
+The administrative Directory keeps relationship contacts separate from Idea and Project Teams. The **Network** view lists contacts whose `team_function` is Sales Affiliate, Venture Partner, Advisor, Delivery Partner, or Other. Internal Team contacts and project-specific Team membership remain outside this view.
+
+- Network rows use the existing prospect record and open the same contact detail page; no duplicate identity record is created.
+- Administrators can search and sort Network contacts by function, contact, organization, title, phone, email, industry, and last update.
+- Summary tiles show the total Network and counts for Sales Affiliates, Venture Partners, Advisors, and Delivery Partners.
+- Creating a Network connection starts a prospect record with the relationship function set to Other until the administrator selects a more specific function.
+
 The Team page should show durable system data rather than manually entered names.
 
 ### Team row fields
