@@ -9,7 +9,7 @@ import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
 import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
-import { opportunityToneAverage, opportunityWeight, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
+import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
 
 const PROJECT_TITLE_MAX = 40;
@@ -3282,27 +3282,33 @@ const parseProspectTimeline = (value: string) => {
 };
 
 function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onMove: (prospectId: string, status: AdminProspect["status"]) => Promise<void> }) {
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<{ rowId: string; prospectId: string } | null>(null);
   const [dropStatus, setDropStatus] = useState<AdminProspect["status"] | null>(null);
+  type PipelineRow = { id: string; prospect: AdminProspect; opportunity: ProspectOpportunityEntry | null };
+  const pipelineRows = useMemo<PipelineRow[]>(() => prospects.flatMap<PipelineRow>((prospect) => prospect.opportunity_entries.length
+    ? prospect.opportunity_entries.map((opportunity): PipelineRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))
+    : [{ id: `${prospect.id}:empty`, prospect, opportunity: null }]), [prospects]);
   return (
     <div className="prospect-pipeline" aria-label="Prospect pipeline">
       {prospectPipelineStages.map((stage) => {
-        const stageProspects = prospects.filter((prospect) => stage.statuses.includes(prospect.status));
+        const stageRows = pipelineRows.filter(({ prospect }) => stage.statuses.includes(prospect.status));
         return (
-          <section className={`prospect-pipeline-stage${dropStatus === stage.status ? " is-drop-target" : ""}`} key={stage.label} onDragEnter={(event) => { event.preventDefault(); setDropStatus(stage.status); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStatus(null); }} onDrop={(event) => { event.preventDefault(); const prospectId = event.dataTransfer.getData("text/plain") || draggingId; setDropStatus(null); setDraggingId(null); if (prospectId) void onMove(prospectId, stage.status); }}>
-            <header><strong>{stage.label}</strong><span>{stageProspects.length}</span></header>
+          <section className={`prospect-pipeline-stage${dropStatus === stage.status ? " is-drop-target" : ""}`} key={stage.label} onDragEnter={(event) => { event.preventDefault(); setDropStatus(stage.status); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStatus(null); }} onDrop={(event) => { event.preventDefault(); const prospectId = event.dataTransfer.getData("text/plain") || dragging?.prospectId; setDropStatus(null); setDragging(null); if (prospectId) void onMove(prospectId, stage.status); }}>
+            <header><strong>{stage.label}</strong><span>{stageRows.length}</span></header>
             <div>
-              {stageProspects.map((prospect) => (
-                <article className={draggingId === prospect.id ? "is-dragging" : undefined} draggable key={prospect.id} onDragStart={(event) => { setDraggingId(prospect.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", prospect.id); }} onDragEnd={() => { setDraggingId(null); setDropStatus(null); }}>
+              {stageRows.map(({ id, prospect, opportunity }) => {
+                const entryLabel = opportunity ? pipelineOpportunityLabel(opportunity) : "";
+                return (
+                <article className={dragging?.rowId === id ? "is-dragging" : undefined} draggable key={id} onDragStart={(event) => { setDragging({ rowId: id, prospectId: prospect.id }); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", prospect.id); }} onDragEnd={() => { setDragging(null); setDropStatus(null); }}>
                   <button type="button" onClick={() => onOpen(prospect.id)}>
-                    <strong>{prospect.display_name}</strong>
-                    <span>{prospect.company_name || "Independent prospect"}</span>
-                    {prospect.next_step && <small>{prospect.next_step}</small>}
+                    <strong>{entryLabel || prospect.display_name}</strong>
+                    <span>{entryLabel ? prospect.display_name : prospect.company_name || "Independent prospect"}</span>
+                    <small>{entryLabel ? `${opportunity?.project ? "Project" : "Idea"}${prospect.company_name ? ` · ${prospect.company_name}` : ""}` : prospect.next_step || "No idea or project"}</small>
                   </button>
                   <label><select aria-label={`Move ${prospect.display_name} to stage`} value={prospectPipelineStages.find((item) => item.statuses.includes(prospect.status))?.status || "discovery"} onChange={(event) => void onMove(prospect.id, event.target.value as AdminProspect["status"])}>{prospectPipelineStages.map((item) => <option value={item.status} key={item.status}>{item.label}</option>)}</select></label>
                 </article>
-              ))}
-              {!stageProspects.length && <p>No prospects</p>}
+              );})}
+              {!stageRows.length && <p>No prospects</p>}
             </div>
           </section>
         );

@@ -59,6 +59,10 @@ export function opportunityWeight(opportunity: ProspectOpportunityEntry): number
   return engagementWeight + ideaWeight + projectWeight + opportunityToneAverage(opportunity)
 }
 
+export function pipelineOpportunityLabel(opportunity: ProspectOpportunityEntry): string {
+  return opportunity.project || opportunity.idea
+}
+
 export function legacyScoreEntries(opportunities: ProspectOpportunityEntry[]) {
   return {
     engagementEntries: opportunities.flatMap((opportunity) => opportunity.engagements.map((entry) => ({ id: entry.id, label: entry.label, tone: entry.tone, initiated: entry.initiated }))),

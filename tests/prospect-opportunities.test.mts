@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { legacyScoreEntries, opportunityToneAverage, opportunityWeight, parseProspectOpportunities } from '../src/lib/prospect-opportunities.ts'
+import { legacyScoreEntries, opportunityToneAverage, opportunityWeight, parseProspectOpportunities, pipelineOpportunityLabel } from '../src/lib/prospect-opportunities.ts'
 
 const sample = [{
   id: 'idea-1', idea: 'Automate intake', initiated: 'client', tone: 1,
@@ -24,6 +24,13 @@ test('scores each idea/project row independently', () => {
   assert.ok(parsed)
   assert.equal(opportunityToneAverage(parsed[0]), 0.5)
   assert.equal(opportunityWeight(parsed[0]), 13.5)
+})
+
+test('uses a project as the pipeline label and otherwise falls back to its idea', () => {
+  const parsed = parseProspectOpportunities(sample)
+  assert.ok(parsed)
+  assert.equal(pipelineOpportunityLabel(parsed[0]), 'Intake Agent')
+  assert.equal(pipelineOpportunityLabel({ ...parsed[0], project: '' }), 'Automate intake')
 })
 
 test('derives legacy score arrays without engagement dates', () => {
