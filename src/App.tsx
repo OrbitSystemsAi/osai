@@ -3650,6 +3650,7 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
   const [owners, setOwners] = useState<ProspectTaskOwner[]>([]);
   const [projects, setProjects] = useState<ProspectTaskProject[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<CalendarEventForm>(() => emptyCalendarEventForm(localDateKey(new Date())));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("Loading calendar…");
@@ -3686,17 +3687,24 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
   const weekDays = Array.from({ length: 7 }, (_, index) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay() + index));
   const label = view === "month" ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(anchor) : view === "week" ? `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(weekDays[0])} – ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(weekDays[6])}` : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(anchor);
   const move = (direction: number) => setAnchor((current) => view === "month" ? new Date(current.getFullYear(), current.getMonth() + direction, 1) : new Date(current.getFullYear(), current.getMonth(), current.getDate() + direction * (view === "week" ? 7 : 1)));
-  const openEntry = (entry: CalendarFeedEntry) => { if (entry.prospectId) onOpen(entry.prospectId); else if (entry.source === "task") setMessage("Open this task from the Tasks page to edit it."); };
+  const openEntry = (entry: CalendarFeedEntry) => {
+    if (entry.source === "event") {
+      const item = events.find((event) => `event:${event.id}` === entry.id);
+      if (!item) return;
+      setEditingId(item.id); setShowForm(true); setForm({ eventType: item.event_type, title: item.title, eventDate: item.event_date, startTime: item.start_time || "", endTime: item.end_time || "", allDay: item.all_day, ownerAuthUserId: item.owner_auth_user_id || "", prospectId: item.prospect_id || "", projectId: item.project_id || "", opportunityId: item.opportunity_id || "", stage: item.stage, location: item.location, description: item.description, status: item.status, reminderMinutes: item.reminder_minutes === null ? "" : String(item.reminder_minutes) }); setMessage(""); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    if (entry.prospectId) onOpen(entry.prospectId); else if (entry.source === "task") setMessage("Open this task from the Tasks page to edit it.");
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setMessage("");
-    try { await adminRequest("/api/admin/calendar-events", { method: "POST", body: JSON.stringify({ ...form, reminderMinutes: form.reminderMinutes ? Number(form.reminderMinutes) : null }) }); setShowForm(false); setForm(emptyCalendarEventForm(localDateKey(anchor))); await load(); setMessage("Event added."); }
+    try { await adminRequest(editingId ? `/api/admin/calendar-events/${editingId}` : "/api/admin/calendar-events", { method: editingId ? "PATCH" : "POST", body: JSON.stringify({ ...form, reminderMinutes: form.reminderMinutes ? Number(form.reminderMinutes) : null }) }); setShowForm(false); setEditingId(null); setForm(emptyCalendarEventForm(localDateKey(anchor))); await load(); setMessage(editingId ? "Event updated." : "Event added."); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not add the event."); }
     finally { setSaving(false); }
   };
   const opportunities = form.prospectId ? prospects.find((prospect) => prospect.id === form.prospectId)?.opportunity_entries || [] : [];
   const renderEntry = (entry: CalendarFeedEntry) => <button className={`calendar-entry calendar-entry-${entry.source}`} type="button" key={entry.id} onClick={() => openEntry(entry)} title={[entry.title, entry.contact, entry.project].filter(Boolean).join(" · ")}><strong>{entry.time ? `${entry.time} ` : ""}{entry.title}</strong><span>{entry.contact || entry.project || entry.owner}</span></button>;
   return <section className="prospect-calendar-page" aria-label="Directory calendar">
-    <div className="prospect-directory-actions prospect-calendar-actions"><button type="button" onClick={() => { setShowForm((current) => !current); setForm(emptyCalendarEventForm(localDateKey(anchor))); }}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Event"}</button></div>
+    <div className="prospect-directory-actions prospect-calendar-actions"><button type="button" onClick={() => { setShowForm((current) => !current); setEditingId(null); setForm(emptyCalendarEventForm(localDateKey(anchor))); }}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Event"}</button></div>
     {showForm && <form className="prospect-calendar-form" onSubmit={submit}>
       <label>Type<select value={form.eventType} onChange={(event) => setForm({ ...form, eventType: event.target.value as CalendarEventType })}>{calendarEventTypes.map((type) => <option value={type} key={type}>{calendarEventTypeLabels[type]}</option>)}</select></label>
       <label>Title<input required maxLength={240} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
@@ -3713,7 +3721,7 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
       <label>Location / link<input maxLength={500} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
       <label>Reminder<select value={form.reminderMinutes} onChange={(event) => setForm({ ...form, reminderMinutes: event.target.value })}><option value="">None</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="1440">1 day</option></select></label>
       <label className="calendar-event-description">Description<textarea rows={3} maxLength={4000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-      <div className="prospect-task-form-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : "Add Event"}</button></div>
+      <div className="prospect-task-form-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : editingId ? "Save Event" : "Add Event"}</button></div>
     </form>}
     {message && <p className="profile-message" role="status">{message}</p>}
     <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Calendar summary"><article><span>Upcoming</span><strong>{summary.upcoming}</strong></article><article><span>Overdue</span><strong>{summary.overdue}</strong></article><article><span>Tasks Due</span><strong>{summary.tasks}</strong></article><article><span>Engagements</span><strong>{summary.engagements}</strong></article><article><span>Meetings / Events</span><strong>{summary.events}</strong></article></div>
