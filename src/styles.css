@@ -448,7 +448,7 @@ body.modal-open { overflow:hidden; }
 .member-content .member-page-head {
   height:var(--hub-header-title-height);
   min-height:var(--hub-header-title-height);
-  padding-top:10px;
+  padding-top:20px;
   box-sizing:border-box;
   margin-bottom:0;
 }
