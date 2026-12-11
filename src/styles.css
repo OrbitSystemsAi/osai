@@ -453,9 +453,13 @@ body.modal-open { overflow:hidden; }
 .member-content>*>.member-page-freeze {
   position:sticky;
   top:0;
+  left:252px;
   z-index:9;
-  padding:0 0 5px;
+  width:calc(100% + 60px);
+  margin-left:-20px;
+  padding:0 40px 5px 20px;
   margin-bottom:10px;
+  box-sizing:border-box;
   background:#fff;
 }
 .member-page-freeze>.dashboard-page-header,
@@ -549,6 +553,8 @@ body.modal-open { overflow:hidden; }
   .member-content>.member-page-freeze,
   .member-content>*>.member-page-freeze,
   .admin-page-header { top:72px; }
+  .member-content>.member-page-freeze,
+  .member-content>*>.member-page-freeze { left:0; }
   .member-page-freeze>.admin-users-toolbar { height:auto; padding:10px 0; }
   .member-content.dashboard-content,.member-content.structured-content,.member-content.agreements-content,.member-content.projects-content,.member-content.project-details-content { padding-top:20px; }
   .legal-document-head { display:none; }

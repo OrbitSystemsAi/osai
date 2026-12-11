@@ -3,8 +3,8 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.5
-Last Updated: 2026-12-08
+Version: 1.6
+Last Updated: 2026-12-11
 
 ## Frame Strategy
 
@@ -25,7 +25,7 @@ Status: Approved and implemented
 Route: `/member/*`
 Frame Option: Left Nav
 Navigation: Fixed 252 px left sidebar; menu content remains unchanged pending the user's next navigation update.
-Header: The complete page header pins at the top of the member content viewport. It includes the page title, its horizontal information row and divider, and 5 px of white clearance below the divider. Composite administrator title-and-tab headers pin as one region.
+Header: The complete page header pins at the top of the member content viewport and remains locked horizontally when wide body content scrolls. It spans the full member frame while preserving the page's left and right inner margins. It includes the page title, its horizontal information row and divider, and 5 px of white clearance below the divider. Composite administrator title-and-tab headers pin as one region.
 Utility Areas: Existing page-specific secondary headers, notices, toolbars, and controls remain contextual and scroll with page content.
 Content Viewport: Full-width member content using the existing authenticated-page gutters.
 Scrolling: Page scroll.
@@ -68,6 +68,7 @@ Notes: No menu-content changes are included in this frame revision.
 - Pages without a labeled information row use a standard horizontal divider beneath the title; specialized editor headers join the same frozen region.
 - The complete frozen-header treatment applies to member, client, and administrator roles on every authenticated page that has a page header.
 - The pinned header sits at the desktop top boundary or immediately below the mobile member bar; the 5 px clearance belongs below its divider.
+- Page headers remain stationary in both axes; horizontally wide body content scrolls beneath them without shortening or shifting the header.
 - The current member navigation and responsive breakpoint remain unchanged in this revision.
 
 ## Open Decisions
@@ -80,6 +81,11 @@ Notes: No menu-content changes are included in this frame revision.
 - Authenticated frame and responsive rules in `src/styles.css`.
 
 ## Change History
+
+### 2026-12-11
+
+- Extended frozen page headers across the complete member frame while preserving their internal page margins.
+- Locked page headers horizontally so wide directory tables can scroll without moving or shortening the header.
 
 ### 2026-12-08
 
