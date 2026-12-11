@@ -11,6 +11,7 @@ import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib
 import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
 import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
+import { calendarEventStages, calendarEventStatuses, calendarEventTypes, type CalendarEventStage, type CalendarEventStatus, type CalendarEventType } from "./lib/calendar-events";
 import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
 import { teamDecisionAuthorityLabels, teamIpTreatmentLabels, teamRoleLabels, type TeamDecisionAuthority, type TeamIpTreatment, type VentureTeamRole } from "./lib/venture-team";
 
@@ -3282,13 +3283,6 @@ const prospectPipelineStages: Array<{ label: string; status: AdminProspect["stat
   { label: "Negotiation", status: "negotiation", statuses: ["negotiation"] },
   { label: "Closed", status: "won", statuses: ["won", "lost", "closed"] },
 ];
-const parseProspectTimeline = (value: string) => {
-  const normalized = value.trim();
-  if (!normalized) return null;
-  const timestamp = Date.parse(normalized);
-  return Number.isNaN(timestamp) ? null : new Date(timestamp);
-};
-
 function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onMove: (prospectId: string, status: AdminProspect["status"]) => Promise<void> }) {
   const [dragging, setDragging] = useState<{ rowId: string; prospectId: string } | null>(null);
   const [dropStatus, setDropStatus] = useState<AdminProspect["status"] | null>(null);
@@ -3638,41 +3632,101 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
   );
 }
 
-function ProspectCalendar({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
-  const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1); });
-  const scheduled = prospects.map((prospect) => ({ prospect, date: parseProspectTimeline(prospect.target_timeline) })).filter((item): item is { prospect: AdminProspect; date: Date } => Boolean(item.date));
-  const unscheduled = prospects.filter((prospect) => prospect.next_step.trim() && !parseProspectTimeline(prospect.target_timeline));
-  const startOffset = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const dayCount = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const cells = Array.from({ length: Math.ceil((startOffset + dayCount) / 7) * 7 }, (_, index) => index - startOffset + 1);
-  const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(month);
-  return (
-    <div className="prospect-calendar" aria-label="Prospect calendar">
-      <div className="prospect-calendar-controls">
-        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ArrowLeft /></button>
-        <strong>{monthLabel}</strong>
-        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ArrowRight /></button>
-      </div>
-      <div className="prospect-calendar-grid">
-        {(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const).map((day) => <strong className="prospect-calendar-weekday" key={day}>{day}</strong>)}
-        {cells.map((day, index) => {
-          const entries = day > 0 && day <= dayCount ? scheduled.filter(({ date }) => date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth() && date.getDate() === day) : [];
-          return (
-            <div className={`prospect-calendar-day${day < 1 || day > dayCount ? " is-outside" : ""}`} key={`${day}-${index}`}>
-              {day > 0 && day <= dayCount && <span>{day}</span>}
-              {entries.map(({ prospect }) => <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}>{prospect.display_name}</button>)}
-            </div>
-          );
-        })}
-      </div>
-      {unscheduled.length > 0 && (
-        <section className="prospect-calendar-unscheduled">
-          <h2>Unscheduled</h2>
-          {unscheduled.map((prospect) => <button type="button" key={prospect.id} onClick={() => onOpen(prospect.id)}><strong>{prospect.display_name}</strong><span>{prospect.next_step}</span><small>{prospect.target_timeline || "No target timeline"}</small></button>)}
-        </section>
-      )}
+type CalendarView = "month" | "week" | "day" | "agenda";
+type ManualCalendarEvent = { id: string; event_type: CalendarEventType; title: string; event_date: string; start_time: string; end_time: string; all_day: boolean; owner_auth_user_id: string | null; owner_name: string; prospect_id: string | null; prospect_name: string; project_id: string | null; project_name: string; opportunity_id: string; stage: CalendarEventStage; location: string; description: string; status: CalendarEventStatus; reminder_minutes: number | null };
+type CalendarFeedEntry = { id: string; source: "task" | "engagement" | "event"; title: string; date: string; time: string; owner: string; project: string; contact: string; prospectId: string; stage: string; status: string; eventType: string; detail: string };
+type CalendarEventForm = { eventType: CalendarEventType; title: string; eventDate: string; startTime: string; endTime: string; allDay: boolean; ownerAuthUserId: string; prospectId: string; projectId: string; opportunityId: string; stage: CalendarEventStage; location: string; description: string; status: CalendarEventStatus; reminderMinutes: string };
+const calendarEventTypeLabels: Record<CalendarEventType, string> = { meeting: "Meeting", call: "Call", visit: "Visit", follow_up: "Follow-up", deadline: "Deadline", milestone: "Milestone", other: "Other" };
+const calendarEventStatusLabels: Record<CalendarEventStatus, string> = { scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled" };
+const emptyCalendarEventForm = (date = ""): CalendarEventForm => ({ eventType: "meeting", title: "", eventDate: date, startTime: "", endTime: "", allDay: false, ownerAuthUserId: "", prospectId: "", projectId: "", opportunityId: "", stage: "discovery", location: "", description: "", status: "scheduled", reminderMinutes: "" });
+const localDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const calendarDate = (value: string) => new Date(`${value}T12:00:00`);
+
+function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; searchQuery: string }) {
+  const [anchor, setAnchor] = useState(() => new Date());
+  const [view, setView] = useState<CalendarView>("month");
+  const [tasks, setTasks] = useState<ProspectTask[]>([]);
+  const [events, setEvents] = useState<ManualCalendarEvent[]>([]);
+  const [owners, setOwners] = useState<ProspectTaskOwner[]>([]);
+  const [projects, setProjects] = useState<ProspectTaskProject[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<CalendarEventForm>(() => emptyCalendarEventForm(localDateKey(new Date())));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("Loading calendar…");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [ownerFilter, setOwnerFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const load = useCallback(async () => {
+    try {
+      const [taskData, eventData] = await Promise.all([adminRequest("/api/admin/prospect-tasks"), adminRequest("/api/admin/calendar-events")]);
+      setTasks(taskData.tasks || []); setEvents(eventData.events || []); setOwners(eventData.owners || taskData.owners || []); setProjects(eventData.projects || taskData.projects || []); setMessage("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the calendar."); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const feed = useMemo<CalendarFeedEntry[]>(() => {
+    const taskEntries = tasks.filter((task) => prospectTaskDateValue(task.due_date)).map((task) => ({ id: `task:${task.id}`, source: "task" as const, title: task.task_name, date: prospectTaskDateValue(task.due_date), time: "", owner: task.owner_name, project: task.project_name, contact: "", prospectId: "", stage: task.stage, status: task.status, eventType: "task", detail: task.description }));
+    const engagementEntries = prospects.flatMap((prospect) => prospect.opportunity_entries.flatMap((opportunity) => opportunity.engagements.filter((engagement) => engagement.date).map((engagement) => ({ id: `engagement:${prospect.id}:${opportunity.id}:${engagement.id}`, source: "engagement" as const, title: engagement.label, date: engagement.date, time: "", owner: "", project: opportunity.project, contact: prospect.display_name, prospectId: prospect.id, stage: prospect.status, status: "completed", eventType: "engagement", detail: opportunity.project || opportunity.idea }))));
+    const manualEntries = events.map((event) => ({ id: `event:${event.id}`, source: "event" as const, title: event.title, date: event.event_date, time: event.start_time || "", owner: event.owner_name, project: event.project_name, contact: event.prospect_name, prospectId: event.prospect_id || "", stage: event.stage, status: event.status, eventType: event.event_type, detail: event.description || event.location }));
+    return [...taskEntries, ...engagementEntries, ...manualEntries].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  }, [events, prospects, tasks]);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visible = useMemo(() => feed.filter((entry) => (!normalizedQuery || [entry.title, entry.owner, entry.project, entry.contact, entry.detail, entry.stage, entry.status, entry.eventType].join(" ").toLowerCase().includes(normalizedQuery)) && (typeFilter === "all" || entry.eventType === typeFilter || entry.source === typeFilter) && (ownerFilter === "all" || entry.owner === ownerFilter) && (projectFilter === "all" || entry.project === projectFilter) && (stageFilter === "all" || entry.stage === stageFilter) && (statusFilter === "all" || entry.status === statusFilter)), [feed, normalizedQuery, ownerFilter, projectFilter, stageFilter, statusFilter, typeFilter]);
+  const todayKey = localDateKey(new Date());
+  const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const monthEnd = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+  const selectedStart = view === "month" ? localDateKey(monthStart) : view === "week" ? localDateKey(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay())) : localDateKey(anchor);
+  const selectedEnd = view === "month" ? localDateKey(monthEnd) : view === "week" ? localDateKey(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay() + 6)) : view === "day" ? localDateKey(anchor) : "9999-12-31";
+  const rangeEntries = visible.filter((entry) => entry.date >= selectedStart && entry.date <= selectedEnd);
+  const summary = { upcoming: visible.filter((entry) => entry.date >= todayKey && entry.status !== "cancelled").length, overdue: visible.filter((entry) => entry.date < todayKey && !["completed", "cancelled"].includes(entry.status)).length, tasks: visible.filter((entry) => entry.source === "task").length, engagements: visible.filter((entry) => entry.source === "engagement").length, events: visible.filter((entry) => entry.source === "event").length };
+  const startOffset = monthStart.getDay();
+  const dayCount = monthEnd.getDate();
+  const monthCells = Array.from({ length: Math.ceil((startOffset + dayCount) / 7) * 7 }, (_, index) => index - startOffset + 1);
+  const weekDays = Array.from({ length: 7 }, (_, index) => new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay() + index));
+  const label = view === "month" ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(anchor) : view === "week" ? `${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(weekDays[0])} – ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(weekDays[6])}` : new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(anchor);
+  const move = (direction: number) => setAnchor((current) => view === "month" ? new Date(current.getFullYear(), current.getMonth() + direction, 1) : new Date(current.getFullYear(), current.getMonth(), current.getDate() + direction * (view === "week" ? 7 : 1)));
+  const openEntry = (entry: CalendarFeedEntry) => { if (entry.prospectId) onOpen(entry.prospectId); else if (entry.source === "task") setMessage("Open this task from the Tasks page to edit it."); };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setMessage("");
+    try { await adminRequest("/api/admin/calendar-events", { method: "POST", body: JSON.stringify({ ...form, reminderMinutes: form.reminderMinutes ? Number(form.reminderMinutes) : null }) }); setShowForm(false); setForm(emptyCalendarEventForm(localDateKey(anchor))); await load(); setMessage("Event added."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not add the event."); }
+    finally { setSaving(false); }
+  };
+  const opportunities = form.prospectId ? prospects.find((prospect) => prospect.id === form.prospectId)?.opportunity_entries || [] : [];
+  const renderEntry = (entry: CalendarFeedEntry) => <button className={`calendar-entry calendar-entry-${entry.source}`} type="button" key={entry.id} onClick={() => openEntry(entry)} title={[entry.title, entry.contact, entry.project].filter(Boolean).join(" · ")}><strong>{entry.time ? `${entry.time} ` : ""}{entry.title}</strong><span>{entry.contact || entry.project || entry.owner}</span></button>;
+  return <section className="prospect-calendar-page" aria-label="Directory calendar">
+    <div className="prospect-directory-actions prospect-calendar-actions"><button type="button" onClick={() => { setShowForm((current) => !current); setForm(emptyCalendarEventForm(localDateKey(anchor))); }}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Event"}</button></div>
+    {showForm && <form className="prospect-calendar-form" onSubmit={submit}>
+      <label>Type<select value={form.eventType} onChange={(event) => setForm({ ...form, eventType: event.target.value as CalendarEventType })}>{calendarEventTypes.map((type) => <option value={type} key={type}>{calendarEventTypeLabels[type]}</option>)}</select></label>
+      <label>Title<input required maxLength={240} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+      <label>Date<input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
+      <label className="calendar-all-day"><input type="checkbox" checked={form.allDay} onChange={(event) => setForm({ ...form, allDay: event.target.checked })} /> All day</label>
+      <label>Start<input type="time" disabled={form.allDay} value={form.startTime} onChange={(event) => setForm({ ...form, startTime: event.target.value })} /></label>
+      <label>End<input type="time" disabled={form.allDay} value={form.endTime} onChange={(event) => setForm({ ...form, endTime: event.target.value })} /></label>
+      <label>Owner<select value={form.ownerAuthUserId} onChange={(event) => setForm({ ...form, ownerAuthUserId: event.target.value })}><option value="">Unassigned</option>{owners.map((owner) => <option value={owner.auth_user_id} key={owner.auth_user_id}>{owner.display_name || owner.email}</option>)}</select></label>
+      <label>Contact<select value={form.prospectId} onChange={(event) => setForm({ ...form, prospectId: event.target.value, opportunityId: "" })}><option value="">No contact</option>{prospects.map((prospect) => <option value={prospect.id} key={prospect.id}>{prospect.display_name}</option>)}</select></label>
+      <label>Idea / Project<select value={form.opportunityId} onChange={(event) => { const opportunity = opportunities.find((entry) => entry.id === event.target.value); setForm({ ...form, opportunityId: event.target.value, projectId: projects.find((project) => project.name === opportunity?.project)?.id || "" }); }}><option value="">None</option>{opportunities.map((opportunity) => <option value={opportunity.id} key={opportunity.id}>{opportunity.project || opportunity.idea}</option>)}</select></label>
+      <label>Project<select value={form.projectId} onChange={(event) => setForm({ ...form, projectId: event.target.value })}><option value="">No project</option>{projects.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}</select></label>
+      <label>Stage<select value={form.stage} onChange={(event) => setForm({ ...form, stage: event.target.value as CalendarEventStage })}>{calendarEventStages.map((stage) => <option value={stage} key={stage}>{taskStageLabels[stage]}</option>)}</select></label>
+      <label>Status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as CalendarEventStatus })}>{calendarEventStatuses.map((status) => <option value={status} key={status}>{calendarEventStatusLabels[status]}</option>)}</select></label>
+      <label>Location / link<input maxLength={500} value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></label>
+      <label>Reminder<select value={form.reminderMinutes} onChange={(event) => setForm({ ...form, reminderMinutes: event.target.value })}><option value="">None</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="1440">1 day</option></select></label>
+      <label className="calendar-event-description">Description<textarea rows={3} maxLength={4000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+      <div className="prospect-task-form-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : "Add Event"}</button></div>
+    </form>}
+    {message && <p className="profile-message" role="status">{message}</p>}
+    <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Calendar summary"><article><span>Upcoming</span><strong>{summary.upcoming}</strong></article><article><span>Overdue</span><strong>{summary.overdue}</strong></article><article><span>Tasks Due</span><strong>{summary.tasks}</strong></article><article><span>Engagements</span><strong>{summary.engagements}</strong></article><article><span>Meetings / Events</span><strong>{summary.events}</strong></article></div>
+    <div className="prospect-calendar-toolbar">
+      <div className="calendar-period-controls"><button type="button" aria-label="Previous period" onClick={() => move(-1)}><ArrowLeft /></button><button type="button" onClick={() => setAnchor(new Date())}>Today</button><strong>{label}</strong><button type="button" aria-label="Next period" onClick={() => move(1)}><ArrowRight /></button></div>
+      <div className="calendar-view-controls" aria-label="Calendar view">{(["month", "week", "day", "agenda"] as CalendarView[]).map((item) => <button className={view === item ? "active" : undefined} type="button" aria-pressed={view === item} onClick={() => setView(item)} key={item}>{item}</button>)}</div>
+      <div className="calendar-filters"><label>Type<select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">All</option><option value="task">Tasks</option><option value="engagement">Engagements</option>{calendarEventTypes.map((type) => <option value={type} key={type}>{calendarEventTypeLabels[type]}</option>)}</select></label><label>Owner<select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}><option value="all">All owners</option>{owners.map((owner) => <option value={owner.display_name} key={owner.auth_user_id}>{owner.display_name || owner.email}</option>)}</select></label><label>Project<select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}><option value="all">All projects</option>{projects.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}</select></label><label>Stage<select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">All stages</option>{calendarEventStages.map((stage) => <option value={stage} key={stage}>{taskStageLabels[stage]}</option>)}</select></label><label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
     </div>
-  );
+    {view === "month" && <div className="prospect-calendar-grid">{(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const).map((day) => <strong className="prospect-calendar-weekday" key={day}>{day}</strong>)}{monthCells.map((day, index) => { const dateKey = day > 0 && day <= dayCount ? localDateKey(new Date(anchor.getFullYear(), anchor.getMonth(), day)) : ""; return <div className={`prospect-calendar-day${!dateKey ? " is-outside" : ""}${dateKey === todayKey ? " is-today" : ""}`} key={`${day}-${index}`}>{dateKey && <span>{day}</span>}{rangeEntries.filter((entry) => entry.date === dateKey).map(renderEntry)}</div>; })}</div>}
+    {view === "week" && <div className="prospect-calendar-grid prospect-calendar-week-grid">{weekDays.map((date) => <section className={localDateKey(date) === todayKey ? "is-today" : ""} key={localDateKey(date)}><header><strong>{new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(date)}</strong><span>{date.getDate()}</span></header>{rangeEntries.filter((entry) => entry.date === localDateKey(date)).map(renderEntry)}</section>)}</div>}
+    {view === "day" && <div className="prospect-calendar-agenda">{rangeEntries.length ? rangeEntries.map(renderEntry) : <p>No calendar items for this day.</p>}</div>}
+    {view === "agenda" && <div className="prospect-calendar-agenda">{visible.filter((entry) => entry.date >= localDateKey(anchor)).map((entry) => <section key={entry.id}><time dateTime={entry.date}>{new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(calendarDate(entry.date))}</time>{renderEntry(entry)}</section>)}</div>}
+  </section>;
 }
 
 type ProspectSortKey = "weight" | "engagements" | "tone" | "idea" | "projects" | "project" | "name" | "organization" | "phone" | "email" | "opportunity" | "stage" | "created" | "updated";
@@ -3881,7 +3935,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : activeView === "network" ? "Search network" : activeView === "pipeline" ? "Search pipeline" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : activeView === "network" ? "Search Network" : activeView === "pipeline" ? "Search Pipeline" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "calendar" ? "Search calendar" : activeView === "team" ? "Search team" : activeView === "network" ? "Search network" : activeView === "pipeline" ? "Search pipeline" : "Search directory"} placeholder={activeView === "tasks" ? "Search Tasks" : activeView === "calendar" ? "Search Calendar" : activeView === "team" ? "Search Team" : activeView === "network" ? "Search Network" : activeView === "pipeline" ? "Search Pipeline" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
           </div>
         </div>
@@ -3939,7 +3993,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
       {activeView === "network" && <ProspectNetworkPage prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
-      {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} searchQuery={searchQuery} />}
     </>
   );
 }
