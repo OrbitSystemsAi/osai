@@ -3438,13 +3438,13 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
   }).map(({ prospect }) => prospect), [prospects, sort]);
   const columns: Array<{ key: ProspectSortKey; label: string }> = [
-    { key: "weight", label: "Weight" }, { key: "engagements", label: "Ngage" }, { key: "tone", label: "Tone" },
-    { key: "idea", label: "Idea" }, { key: "project", label: "Project" }, { key: "name", label: "Name" },
-    { key: "organization", label: "Organization" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" },
-    { key: "opportunity", label: "Opportunity" }, { key: "stage", label: "Stage" },
+    { key: "project", label: "Project" }, { key: "stage", label: "Stage" }, { key: "opportunity", label: "Opportunity" },
+    { key: "name", label: "Contact" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" },
+    { key: "organization", label: "Organization" }, { key: "weight", label: "Weight" },
+    { key: "engagements", label: "Ngage" }, { key: "tone", label: "Tone" }, { key: "idea", label: "Idea" },
     { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
-  const scoringColumnKeys = new Set<ProspectSortKey>(["engagements", "tone", "idea", "project"]);
+  const scoringColumnKeys = new Set<ProspectSortKey>(["weight", "engagements", "tone", "idea"]);
   const dateColumnKeys = new Set<ProspectSortKey>(["created", "updated"]);
   const visibleColumns = columns.filter(({ key }) => (showScoringColumns || !scoringColumnKeys.has(key)) && (showDateColumns || !dateColumnKeys.has(key)));
   const summary = useMemo(() => {
@@ -3476,8 +3476,10 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
         <thead><tr>{visibleColumns.map(({ key, label }) => <th className={`prospect-col prospect-col-${key}`} key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
           <div className="prospect-column-heading">
             <button className="prospect-sort-button" type="button" onClick={() => changeSort(key)} title={columnHelp[key] || `Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button>
-            {key === "weight" && <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Ngage, Tone, Idea, and Project" : "Show Ngage, Tone, Idea, and Project"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>}
-            {key === "stage" && <button className="prospect-date-toggle" type="button" aria-expanded={showDateColumns} aria-label={showDateColumns ? "Collapse date columns" : "Expand date columns"} title={showDateColumns ? "Hide Created and Updated" : "Show Created and Updated"} onClick={() => setShowDateColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>}
+            {key === "organization" && <span className="prospect-column-toggles">
+              <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Weight, Ngage, Tone, and Idea" : "Show Weight, Ngage, Tone, and Idea"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>
+              <button className="prospect-date-toggle" type="button" aria-expanded={showDateColumns} aria-label={showDateColumns ? "Collapse date columns" : "Expand date columns"} title={showDateColumns ? "Hide Created and Updated" : "Show Created and Updated"} onClick={() => setShowDateColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>
+            </span>}
           </div>
         </th>)}</tr></thead>
         <tbody>{sorted.map((prospect) => {
@@ -3485,14 +3487,17 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
           const email = prospect.business_email || prospect.email;
           const opportunity = prospect.ideas;
           return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
-            <td className="prospect-col prospect-col-weight"><strong>{formatScore(prospectWeight(prospect))}</strong></td>
-            {showScoringColumns && <><td className="prospect-col prospect-col-engagements">{prospect.engagement_entries.length}</td>
-            <td className="prospect-col prospect-col-tone">{formatScore(prospectToneAverage(prospect))}</td>
-            <td className="prospect-col prospect-col-idea">{prospect.idea_entries.length}</td>
-            <td className="prospect-col prospect-col-project">{prospect.project_entries.length}</td></>}
+            <td className="prospect-col prospect-col-project">{prospect.project_entries.length}</td>
+            <td className="prospect-col prospect-col-stage">{prospect.status}</td>
+            <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td>
             <td className="prospect-col prospect-col-name"><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
-            <td className="prospect-col prospect-col-organization">{prospect.company_name || "—"}</td><td className="prospect-col prospect-col-phone">{phone || "—"}</td><td className="prospect-col prospect-col-email">{email || "—"}</td>
-            <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td><td className="prospect-col prospect-col-stage">{prospect.status}</td>
+            <td className="prospect-col prospect-col-phone">{phone || "—"}</td>
+            <td className="prospect-col prospect-col-email">{email || "—"}</td>
+            <td className="prospect-col prospect-col-organization">{prospect.company_name || "—"}</td>
+            {showScoringColumns && <><td className="prospect-col prospect-col-weight"><strong>{formatScore(prospectWeight(prospect))}</strong></td>
+            <td className="prospect-col prospect-col-engagements">{prospect.engagement_entries.length}</td>
+            <td className="prospect-col prospect-col-tone">{formatScore(prospectToneAverage(prospect))}</td>
+            <td className="prospect-col prospect-col-idea">{prospect.idea_entries.length}</td></>}
             {showDateColumns && <><td className="prospect-col prospect-col-created"><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
             <td className="prospect-col prospect-col-updated"><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td></>}
           </tr>;
