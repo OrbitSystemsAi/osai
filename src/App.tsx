@@ -3293,9 +3293,9 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
   const [dragging, setDragging] = useState<{ rowId: string; prospectId: string } | null>(null);
   const [dropStatus, setDropStatus] = useState<AdminProspect["status"] | null>(null);
   type PipelineRow = { id: string; prospect: AdminProspect; opportunity: ProspectOpportunityEntry | null };
-  const pipelineRows = useMemo<PipelineRow[]>(() => prospects.flatMap<PipelineRow>((prospect) => prospect.opportunity_entries.length
-    ? prospect.opportunity_entries.map((opportunity): PipelineRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))
-    : [{ id: `${prospect.id}:empty`, prospect, opportunity: null }]), [prospects]);
+  const pipelineRows = useMemo<PipelineRow[]>(() => prospects.flatMap<PipelineRow>((prospect) => prospect.opportunity_entries
+    .filter((opportunity) => opportunity.idea.trim() || opportunity.project.trim())
+    .map((opportunity): PipelineRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))), [prospects]);
   const countRows = (statuses: AdminProspect["status"][]) => pipelineRows.filter(({ prospect }) => statuses.includes(prospect.status)).length;
   const summary = {
     total: pipelineRows.length,
@@ -3584,6 +3584,13 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
   }).map(({ task }) => task), [visible, sort]);
+  const summary = useMemo(() => ({
+    total: visible.length,
+    notStarted: visible.filter((task) => task.status === "not_started").length,
+    inProgress: visible.filter((task) => task.status === "in_progress").length,
+    onHold: visible.filter((task) => task.status === "on_hold").length,
+    completed: visible.filter((task) => task.status === "completed").length,
+  }), [visible]);
   const changeSort = (key: ProspectTaskSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   const openNew = () => { setEditingId(null); setForm(emptyProspectTaskForm()); setShowForm(true); setMessage(""); };
   const openEdit = (task: ProspectTask) => { setEditingId(task.id); setForm({ dueDate: prospectTaskDateValue(task.due_date), ownerAuthUserId: task.owner_auth_user_id || "", taskName: task.task_name, description: task.description, status: task.status, priority: task.priority, stage: task.stage, projectId: task.project_id || "" }); setShowForm(true); setMessage(""); };
@@ -3598,7 +3605,7 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
   const columns: Array<{ key: ProspectTaskSortKey; label: string }> = [{ key: "due", label: "Due" }, { key: "owner", label: "Owner" }, { key: "task", label: "Task" }, { key: "status", label: "Status" }, { key: "priority", label: "Priority" }, { key: "stage", label: "Stage" }, { key: "project", label: "Project" }];
   return (
     <section className="prospect-tasks-page" aria-label="Prospect tasks">
-      <div className="prospect-task-actions"><button type="button" onClick={showForm ? () => setShowForm(false) : openNew}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Add Task"}</button></div>
+      <div className="prospect-directory-actions prospect-task-actions"><button type="button" onClick={showForm ? () => setShowForm(false) : openNew}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Task"}</button></div>
       {showForm && <form className="prospect-task-form" onSubmit={submit}>
         <label>Due<input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></label>
         <label>Owner<select value={form.ownerAuthUserId} onChange={(event) => setForm({ ...form, ownerAuthUserId: event.target.value })}><option value="">Unassigned</option>{owners.map((owner) => <option value={owner.auth_user_id} key={owner.auth_user_id}>{owner.display_name || owner.email}</option>)}</select></label>
@@ -3611,6 +3618,13 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
         <div className="prospect-task-form-actions"><button type="submit" disabled={saving}>{saving ? "Saving…" : editingId ? "Save Task" : "Add Task"}</button></div>
       </form>}
       {message && <p className="profile-message" role="status">{message}</p>}
+      <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Task summary">
+        <article><span>Total Tasks</span><strong>{summary.total}</strong></article>
+        <article><span>Not Started</span><strong>{summary.notStarted}</strong></article>
+        <article><span>In Progress</span><strong>{summary.inProgress}</strong></article>
+        <article><span>On Hold</span><strong>{summary.onHold}</strong></article>
+        <article><span>Completed</span><strong>{summary.completed}</strong></article>
+      </div>
       <div className="prospect-task-list" role="region" aria-label="Sortable task list" tabIndex={0}>
         <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
           <tbody>{sorted.map((task) => <tr key={task.id} onClick={() => openEdit(task)}>
