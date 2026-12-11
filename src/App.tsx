@@ -12,6 +12,7 @@ import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
 import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
 import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
+import { teamDecisionAuthorityLabels, teamIpTreatmentLabels, teamRoleLabels, type TeamDecisionAuthority, type TeamIpTreatment, type VentureTeamRole } from "./lib/venture-team";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -30,6 +31,7 @@ type MemberNavItem = {
 const memberNav: MemberNavItem[] = [
   { slug: "pulse", label: "Pulse", icon: Activity },
   { slug: "projects", label: "Projects", icon: FolderKanban },
+  { slug: "teams", label: "Teams", icon: Users },
   { slug: "legal", label: "Legal", icon: FileCheck2 },
   { slug: "beta-programs", label: "Beta Programs", icon: FlaskConical },
   { slug: "updates", label: "Updates", icon: BookOpen },
@@ -47,7 +49,6 @@ const adminNav: MemberNavItem[] = [
   { slug: "admin-profile", label: "Profile", icon: User },
   { slug: "admin-labels", label: "Labels", icon: Tags },
   { slug: "admin-users", label: "Users", icon: UserCog },
-  { slug: "admin-teams", label: "Teams", icon: Users },
   { slug: "admin-roles", label: "Roles", icon: ShieldCheck },
   { slug: "admin-legal", label: "Legal", icon: FileCheck2 },
   { slug: "admin-beta", label: "Beta", icon: FlaskConical },
@@ -3322,53 +3323,113 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
   );
 }
 
-type ProspectTeamSortKey = "function" | "name" | "title" | "organization" | "phone" | "email" | "updated";
+type VentureTeamMember = { id?: string; prospectId?: string; authUserId?: string; name: string; email?: string; teamRole: VentureTeamRole; hierarchyRank: number; decisionAuthority: TeamDecisionAuthority; participationScope: string; proposedOwnershipPercentage: number | null; proposedIpTreatment: TeamIpTreatment };
+type VentureTeam = { id: string; source_type: "idea" | "project"; prospect_id?: string; opportunity_id?: string; project_id?: string; title: string; decision_structure: string; ownership_notes: string; ip_assignment_notes: string; legal_preparation_notes: string; updated_at: string; members: VentureTeamMember[] };
+type TeamData = { teams: VentureTeam[]; sources?: { ideas: Array<{ prospect_id: string; prospect_name: string; opportunity_id: string; title: string }>; projects: Array<{ id: string; title: string }> }; contacts?: Array<{ id: string; name: string; company_name: string; team_function: string }>; profiles?: Array<{ auth_user_id: string; name: string; email: string; role: string }> };
 
-function ProspectTeamTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
-  const [sort, setSort] = useState<{ key: ProspectTeamSortKey; direction: "asc" | "desc" }>({ key: "function", direction: "asc" });
-  const team = useMemo(() => prospects.filter((prospect) => prospect.team_function), [prospects]);
-  const sortValue = (prospect: AdminProspect, key: ProspectTeamSortKey) => {
-    if (key === "function") return prospect.team_function ? prospectTeamFunctionLabels[prospect.team_function] : "";
-    if (key === "name") return prospect.display_name;
-    if (key === "title") return prospect.contact_title;
-    if (key === "organization") return prospect.company_name;
-    if (key === "phone") return prospect.business_phone || prospect.phone;
-    if (key === "email") return prospect.business_email || prospect.email;
-    return new Date(prospect.updated_at).getTime();
-  };
-  const sorted = useMemo(() => team.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
-    const a = sortValue(left.prospect, sort.key); const b = sortValue(right.prospect, sort.key);
-    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
-    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
-  }).map(({ prospect }) => prospect), [team, sort]);
-  const changeSort = (key: ProspectTeamSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
-  const columns: Array<{ key: ProspectTeamSortKey; label: string }> = [
-    { key: "function", label: "Function" }, { key: "name", label: "Contact" }, { key: "title", label: "Title / Role" },
-    { key: "organization", label: "Organization" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" }, { key: "updated", label: "Updated" },
+function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?: string; onOpen: (teamId: string, source?: string) => void; isAdmin: boolean }) {
+  const [teams, setTeams] = useState<VentureTeam[]>([]);
+  const [sources, setSources] = useState<TeamData["sources"]>();
+  const [message, setMessage] = useState("Loading teams…");
+  useEffect(() => { adminRequest("/api/teams").then((data: TeamData) => { setTeams(data.teams || []); setSources(data.sources); setMessage(""); }).catch((error) => setMessage(error instanceof Error ? error.message : "Could not load teams.")); }, []);
+  const query = searchQuery.trim().toLowerCase();
+  const visible = teams.filter((team) => !query || [team.title, team.source_type, ...team.members.flatMap((member) => [member.name, member.teamRole, member.participationScope])].join(" ").toLowerCase().includes(query));
+  const candidateCount = isAdmin ? (sources?.projects || []).filter((project) => !teams.some((team) => team.project_id === project.id) && (!query || project.title.toLowerCase().includes(query))).length + (sources?.ideas || []).filter((idea) => !teams.some((team) => team.prospect_id === idea.prospect_id && team.opportunity_id === idea.opportunity_id) && (!query || `${idea.title} ${idea.prospect_name}`.toLowerCase().includes(query))).length : 0;
+  return <section className="venture-teams-body" aria-label="Idea and project teams">
+    {message && <p className="profile-message" role="status">{message}</p>}
+    <div className="venture-teams-grid">
+      {visible.map((team) => <button type="button" onClick={() => onOpen(team.id)} key={team.id}>
+        <span>{team.source_type === "project" ? "Project" : "Idea"}</span><strong>{team.title}</strong>
+        <small>{team.members.length} {team.members.length === 1 ? "team member" : "team members"}</small>
+        <div>{team.members.slice(0, 4).map((member) => <i key={member.id || member.prospectId || member.authUserId}>{member.name} · {teamRoleLabels[member.teamRole]}</i>)}</div>
+      </button>)}
+      {isAdmin && (sources?.projects || []).filter((project) => !teams.some((team) => team.project_id === project.id) && (!query || project.title.toLowerCase().includes(query))).map((project) => <button type="button" onClick={() => onOpen("new", `project:${project.id}`)} key={`project:${project.id}`}><span>Project</span><strong>{project.title}</strong><small>Team details not prepared</small></button>)}
+      {isAdmin && (sources?.ideas || []).filter((idea) => !teams.some((team) => team.prospect_id === idea.prospect_id && team.opportunity_id === idea.opportunity_id) && (!query || `${idea.title} ${idea.prospect_name}`.toLowerCase().includes(query))).map((idea) => <button type="button" onClick={() => onOpen("new", `idea:${idea.prospect_id}:${idea.opportunity_id}`)} key={`idea:${idea.prospect_id}:${idea.opportunity_id}`}><span>Idea</span><strong>{idea.title}</strong><small>{idea.prospect_name} · Team details not prepared</small></button>)}
+    </div>
+    {!message && !visible.length && !candidateCount && <p className="project-directory-empty">{isAdmin ? "No Ideas or Projects are available for Team planning." : "You do not have an assigned Idea or Project Team yet."}</p>}
+  </section>;
+}
+
+type VentureTeamMemberForm = { identity: string; teamRole: VentureTeamRole; hierarchyRank: number; decisionAuthority: TeamDecisionAuthority; participationScope: string; proposedOwnershipPercentage: string; proposedIpTreatment: TeamIpTreatment };
+const newVentureTeamMember = (): VentureTeamMemberForm => ({ identity: "", teamRole: "participant", hierarchyRank: 1, decisionAuthority: "consult", participationScope: "", proposedOwnershipPercentage: "", proposedIpTreatment: "to_be_determined" });
+
+function VentureTeamDetailPage({ teamId, isAdmin, onBack, onSaved }: { teamId: string; isAdmin: boolean; onBack: () => void; onSaved: (id: string) => void }) {
+  const [data, setData] = useState<TeamData>({ teams: [] });
+  const [source, setSource] = useState("");
+  const [members, setMembers] = useState<VentureTeamMemberForm[]>([]);
+  const [decisionStructure, setDecisionStructure] = useState("");
+  const [ownershipNotes, setOwnershipNotes] = useState("");
+  const [ipAssignmentNotes, setIpAssignmentNotes] = useState("");
+  const [legalPreparationNotes, setLegalPreparationNotes] = useState("");
+  const [message, setMessage] = useState("Loading team…");
+  const [saving, setSaving] = useState(false);
+  const team = data.teams.find((item) => item.id === teamId);
+  useEffect(() => {
+    adminRequest("/api/teams").then((result: TeamData) => {
+      setData(result);
+      const current = result.teams.find((item) => item.id === teamId);
+      if (current) {
+        setSource(current.source_type === "project" ? `project:${current.project_id}` : `idea:${current.prospect_id}:${current.opportunity_id}`);
+        setDecisionStructure(current.decision_structure || ""); setOwnershipNotes(current.ownership_notes || ""); setIpAssignmentNotes(current.ip_assignment_notes || ""); setLegalPreparationNotes(current.legal_preparation_notes || "");
+        setMembers(current.members.map((member) => ({ identity: member.prospectId ? `prospect:${member.prospectId}` : `profile:${member.authUserId}`, teamRole: member.teamRole, hierarchyRank: member.hierarchyRank, decisionAuthority: member.decisionAuthority, participationScope: member.participationScope || "", proposedOwnershipPercentage: member.proposedOwnershipPercentage === null ? "" : String(member.proposedOwnershipPercentage), proposedIpTreatment: member.proposedIpTreatment })));
+      }
+      if (!current && teamId === "new") setSource(new URLSearchParams(window.location.search).get("source") || "");
+      setMessage(current || teamId === "new" ? "" : "Team not found.");
+    }).catch((error) => setMessage(error instanceof Error ? error.message : "Could not load team."));
+  }, [teamId]);
+  const sourceOptions = [
+    ...(data.sources?.ideas || []).map((idea) => ({ value: `idea:${idea.prospect_id}:${idea.opportunity_id}`, label: `Idea · ${idea.title} · ${idea.prospect_name}` })),
+    ...(data.sources?.projects || []).map((project) => ({ value: `project:${project.id}`, label: `Project · ${project.title}` })),
+    ...(team && !data.sources ? [{ value: team.source_type === "project" ? `project:${team.project_id}` : `idea:${team.prospect_id}:${team.opportunity_id}`, label: `${team.source_type === "project" ? "Project" : "Idea"} · ${team.title}` }] : []),
   ];
-  const count = (teamFunction: Exclude<ProspectTeamFunction, "">) => team.filter((prospect) => prospect.team_function === teamFunction).length;
-  return (
-    <section className="prospect-team-body" aria-label="Team directory">
-      <div className="prospect-summary-grid" aria-label="Team summary">
-        <article><span>Total Team</span><strong>{team.length}</strong></article>
-        <article><span>Sales Affiliates</span><strong>{count("sales_affiliate")}</strong></article>
-        <article><span>Venture Partners</span><strong>{count("venture_partner")}</strong></article>
-        <article><span>Advisors</span><strong>{count("advisor")}</strong></article>
-        <article><span>Delivery Partners</span><strong>{count("delivery_partner")}</strong></article>
-      </div>
-      <div className="prospect-team-list" role="region" aria-label="Sortable team directory" tabIndex={0}>
-        <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
-          <tbody>{sorted.map((prospect) => <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
-            <td>{prospect.team_function ? prospectTeamFunctionLabels[prospect.team_function] : "—"}</td>
-            <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
-            <td>{prospect.contact_title || "—"}</td><td>{prospect.company_name || "—"}</td>
-            <td>{prospect.business_phone || prospect.phone || "—"}</td><td>{prospect.business_email || prospect.email || "—"}</td>
-            <td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
-          </tr>)}</tbody></table>
-        {!sorted.length && <p className="project-directory-empty">No team contacts found. Assign a Team Function from a contact record.</p>}
-      </div>
-    </section>
-  );
+  const selectedSource = sourceOptions.find((option) => option.value === source);
+  const identityOptions = [
+    ...(data.contacts || []).map((contact) => ({ value: `prospect:${contact.id}`, label: `${contact.name}${contact.company_name ? ` · ${contact.company_name}` : ""}` })),
+    ...(data.profiles || []).map((profile) => ({ value: `profile:${profile.auth_user_id}`, label: `${profile.name} · OSai ${profile.role}` })),
+    ...(!data.contacts && !data.profiles && team ? team.members.map((member) => ({ value: member.prospectId ? `prospect:${member.prospectId}` : `profile:${member.authUserId}`, label: member.name })) : []),
+  ];
+  const updateMember = (index: number, patch: Partial<VentureTeamMemberForm>) => setMembers((current) => current.map((member, memberIndex) => memberIndex === index ? { ...member, ...patch } : member));
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!isAdmin || !source || members.some((member) => !member.identity)) return;
+    setSaving(true); setMessage("");
+    try {
+      const [kind, first, second] = source.split(":");
+      const payload = { sourceType: kind, prospectId: kind === "idea" ? first : undefined, opportunityId: kind === "idea" ? second : undefined, projectId: kind === "project" ? first : undefined, title: selectedSource?.label.replace(/^(Idea|Project) · /, "").split(" · ")[0] || team?.title || "Team", decisionStructure, ownershipNotes, ipAssignmentNotes, legalPreparationNotes, members: members.map((member) => { const [identityType, identityId] = member.identity.split(":"); return { prospectId: identityType === "prospect" ? identityId : undefined, authUserId: identityType === "profile" ? identityId : undefined, teamRole: member.teamRole, hierarchyRank: member.hierarchyRank, decisionAuthority: member.decisionAuthority, participationScope: member.participationScope, proposedOwnershipPercentage: member.proposedOwnershipPercentage === "" ? null : Number(member.proposedOwnershipPercentage), proposedIpTreatment: member.proposedIpTreatment }; }) };
+      const result = await adminRequest(teamId === "new" ? "/api/teams" : `/api/teams/${teamId}`, { method: teamId === "new" ? "POST" : "PATCH", body: JSON.stringify(payload) });
+      setMessage("Team planning details saved."); if (teamId === "new") onSaved(result.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save team."); } finally { setSaving(false); }
+  };
+  return <>
+    <PageHead title={team?.title || "Team Details"} intro="" />
+    <button className="back-link" type="button" onClick={onBack}><ArrowLeft /> Teams</button>
+    <form className="venture-team-form" onSubmit={save}>
+      <p className="venture-team-legal-note"><ShieldCheck /> Planning data only. Ownership and IP entries are proposed inputs for counsel and do not create or execute legal rights.</p>
+      <fieldset disabled={!isAdmin}><legend>Idea or Project</legend>
+        <label>Team source<select required value={source} disabled={teamId !== "new"} onChange={(event) => setSource(event.target.value)}><option value="">Select an Idea or Project</option>{sourceOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+      </fieldset>
+      <fieldset disabled={!isAdmin}><legend>Team Members</legend>
+        <div className="venture-team-members">{members.map((member, index) => <article key={`${member.identity}:${index}`}>
+          <label>Person<select required value={member.identity} onChange={(event) => updateMember(index, { identity: event.target.value })}><option value="">Select a Directory contact or member</option>{identityOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+          <label>Team / ownership role<select value={member.teamRole} onChange={(event) => updateMember(index, { teamRole: event.target.value as VentureTeamRole })}>{Object.entries(teamRoleLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label>Hierarchy rank<input type="number" min="1" max="100" value={member.hierarchyRank} onChange={(event) => updateMember(index, { hierarchyRank: Number(event.target.value) })} /></label>
+          <label>Decision authority<select value={member.decisionAuthority} onChange={(event) => updateMember(index, { decisionAuthority: event.target.value as TeamDecisionAuthority })}>{Object.entries(teamDecisionAuthorityLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label>Proposed ownership %<input type="number" min="0" max="100" step="0.01" value={member.proposedOwnershipPercentage} onChange={(event) => updateMember(index, { proposedOwnershipPercentage: event.target.value })} /></label>
+          <label>Proposed IP treatment<select value={member.proposedIpTreatment} onChange={(event) => updateMember(index, { proposedIpTreatment: event.target.value as TeamIpTreatment })}>{Object.entries(teamIpTreatmentLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="venture-team-scope">Participation scope<textarea rows={3} maxLength={4000} placeholder="Describe how this person participates in this specific Idea or Project." value={member.participationScope} onChange={(event) => updateMember(index, { participationScope: event.target.value })} /></label>
+          {isAdmin && <button type="button" aria-label="Remove team member" onClick={() => setMembers((current) => current.filter((_, memberIndex) => memberIndex !== index))}><Trash2 /></button>}
+        </article>)}</div>
+        {isAdmin && <button className="prospect-add-tool" type="button" onClick={() => setMembers((current) => [...current, newVentureTeamMember()])}><Plus /> Add Team Member</button>}
+      </fieldset>
+      <fieldset disabled={!isAdmin}><legend>Ownership, Decisions &amp; Legal Preparation</legend><div className="venture-team-notes">
+        <label>Decision hierarchy<textarea rows={4} maxLength={8000} value={decisionStructure} onChange={(event) => setDecisionStructure(event.target.value)} /></label>
+        <label>Ownership structure notes<textarea rows={4} maxLength={8000} value={ownershipNotes} onChange={(event) => setOwnershipNotes(event.target.value)} /></label>
+        <label>Proposed IP assignment notes<textarea rows={4} maxLength={8000} value={ipAssignmentNotes} onChange={(event) => setIpAssignmentNotes(event.target.value)} /></label>
+        <label>Future legal-document preparation<textarea rows={4} maxLength={8000} value={legalPreparationNotes} onChange={(event) => setLegalPreparationNotes(event.target.value)} /></label>
+      </div></fieldset>
+      {message && <p className="profile-message" role="status">{message}</p>}
+      {isAdmin && <div className="prospect-form-actions"><button type="submit" disabled={saving || !source}>{saving ? "Saving…" : "Save Team Details"}</button></div>}
+    </form>
+  </>;
 }
 
 type ProspectTaskSortKey = "due" | "owner" | "task" | "status" | "priority" | "stage" | "project";
@@ -3599,7 +3660,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   );
 }
 
-function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }) {
+function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: string) => void; onOpenTeam: (teamId: string) => void }) {
   const [prospects, setProspects] = useState<AdminProspect[]>([]);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -3697,7 +3758,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
         </div>
       )} />
       {(activeView === "directory" || activeView === "team") && <div className="prospect-directory-actions">
-        <button type="button" aria-expanded={showForm} onClick={toggleCreateForm}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : activeView === "team" ? "Colleague" : "Contact"}</button>
+        <button type="button" aria-expanded={activeView === "directory" ? showForm : undefined} onClick={activeView === "team" ? () => onOpenTeam("new") : toggleCreateForm}>{activeView === "directory" && showForm ? <X /> : <Plus />}{activeView === "directory" && showForm ? "Cancel" : activeView === "team" ? "Colleague" : "Contact"}</button>
       </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
@@ -3743,7 +3804,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
       {message && <p className="profile-message" role="status">{message}</p>}
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
-      {activeView === "team" && <ProspectTeamTable prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
     </>
@@ -6005,13 +6066,15 @@ function MemberHub() {
   const locationFromPath = () => {
     const segments = window.location.pathname.split("/").filter(Boolean);
     return {
-      page: segments[1] === "pulse" && segments[2] === "editor" ? "pulse-editor" : segments[1] === "admin-prospects" && segments[2] ? "admin-prospect-detail" : segments[1] || "dashboard",
+      page: segments[1] === "pulse" && segments[2] === "editor" ? "pulse-editor" : segments[1] === "admin-prospects" && segments[2] ? "admin-prospect-detail" : segments[1] === "admin-teams" && segments[2] ? "admin-team-detail" : segments[1] === "teams" && segments[2] ? "team-detail" : segments[1] || "dashboard",
       prospectId: segments[1] === "admin-prospects" ? segments[2] || "" : "",
+      teamId: ["admin-teams", "teams"].includes(segments[1] || "") ? segments[2] || "" : "",
     };
   };
   const initial = locationFromPath();
   const [page, setPage] = useState(initial.page);
   const [prospectId, setProspectId] = useState(initial.prospectId);
+  const [teamId, setTeamId] = useState(initial.teamId);
   const [navOpen, setNavOpen] = useState(false);
   const [identity, setIdentity] = useState<MemberIdentity>(() => identityFromUser());
   const [role, setRole] = useState<AccountRole>("client");
@@ -6020,6 +6083,7 @@ function MemberHub() {
       const location = locationFromPath();
       setPage(location.page);
       setProspectId(location.prospectId);
+      setTeamId(location.teamId);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -6037,6 +6101,7 @@ function MemberHub() {
     window.history.pushState({}, "", slug === "pulse-editor" ? "/member/pulse/editor" : `/member/${slug}`);
     setPage(slug);
     setProspectId("");
+    setTeamId("");
     setNavOpen(false);
     window.scrollTo(0, 0);
   };
@@ -6046,12 +6111,25 @@ function MemberHub() {
     setPage("admin-prospect-detail");
     window.scrollTo(0, 0);
   };
+  const openTeam = (id: string, source?: string) => {
+    const base = role === "admin" ? "admin-teams" : "teams";
+    window.history.pushState({}, "", `/member/${base}/${id}${source ? `?source=${encodeURIComponent(source)}` : ""}`);
+    setTeamId(id); setPage(role === "admin" ? "admin-team-detail" : "team-detail"); window.scrollTo(0, 0);
+  };
+  const backToTeams = () => {
+    if (role === "admin") {
+      window.history.pushState({}, "", "/member/admin-prospects?view=team"); setPage("admin-prospects");
+    } else { window.history.pushState({}, "", "/member/teams"); setPage("teams"); }
+    setTeamId(""); window.scrollTo(0, 0);
+  };
   const leave = async () => { await signOut({ redirectUrl: "/" }); };
   const screens: Record<string, ReactNode> = {
     pulse: <PulsePage onCreatePost={() => navigate("pulse-editor")} />,
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
     dashboard: <Dashboard role={role} />,
     projects: <ProjectsPage isAdmin={role === "admin"} />,
+    teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={false} /></>,
+    "team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin={false} onBack={backToTeams} onSaved={openTeam} /> : <VentureTeamsPage onOpen={openTeam} isAdmin={false} />,
     legal: <AgreementsPage isAdmin={role === "admin"} />,
     "beta-programs": <BetaPage />,
     updates: <UpdatesPage />,
@@ -6060,8 +6138,9 @@ function MemberHub() {
     profile: <ProfilePage identity={identity} role={role} onSaved={setIdentity} />,
     ...(role === "admin" ? {
       "admin-profile": <ProfilePage identity={identity} role={role} onSaved={setIdentity} />,
-      "admin-prospects": <AdminProspectsPage onOpen={openProspect} />,
-      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => navigate("admin-prospects")} /> : <AdminProspectsPage onOpen={openProspect} />,
+      "admin-prospects": <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
+      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => navigate("admin-prospects")} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
+      "admin-team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin onBack={backToTeams} onSaved={openTeam} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
       "admin-clients": <AdminUsersPage currentAuthUserId={identity.id} roleFilter="client" />,
       "admin-tools": <AdminToolsPage />,
       "admin-users": <AdminUsersPage currentAuthUserId={identity.id} />,
@@ -6087,7 +6166,7 @@ function MemberHub() {
   const isAdminPage = role === "admin" && adminNav.some(({ slug }) => slug === page);
   const adminPageTitle = page === "admin-profile" ? "Profile & Security" : adminNav.find(({ slug }) => slug === page)?.label || "Admin";
   const isDashboard = page === "dashboard";
-  const isStructuredPage = ["pulse", "pulse-editor", "beta-programs", "updates", "profile", "notifications", "support", "admin-prospect-detail", "admin-tools", ...adminAudienceNav.map(({ slug }) => slug), ...adminNav.map(({ slug }) => slug)].includes(page);
+  const isStructuredPage = ["pulse", "pulse-editor", "beta-programs", "updates", "profile", "notifications", "support", "teams", "team-detail", "admin-prospect-detail", "admin-team-detail", "admin-tools", ...adminAudienceNav.map(({ slug }) => slug), ...adminNav.map(({ slug }) => slug)].includes(page);
   const isProjectEdit = page === "projects" && new URLSearchParams(window.location.search).has("adminEdit");
   const isProjectsCatalog = page === "projects" && !window.location.pathname.split("/").filter(Boolean)[2] && !isProjectEdit;
   return (
@@ -6102,7 +6181,7 @@ function MemberHub() {
           {visibleNav.map(({ slug, label, icon: Icon, count }) => (
             <a
               href={`/member/${slug}`}
-              className={page === slug || (slug === "pulse" && page === "pulse-editor") || (slug === "admin-prospects" && page === "admin-prospect-detail") ? "active" : undefined}
+              className={page === slug || (slug === "pulse" && page === "pulse-editor") || (slug === "teams" && page === "team-detail") || (slug === "admin-prospects" && ["admin-prospect-detail", "admin-team-detail"].includes(page)) ? "active" : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 navigate(slug);
