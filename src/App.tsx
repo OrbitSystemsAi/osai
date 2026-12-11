@@ -33,7 +33,7 @@ const memberNav: MemberNavItem[] = [
   { slug: "updates", label: "Updates", icon: BookOpen },
 ];
 const adminAudienceNav: MemberNavItem[] = [
-  { slug: "admin-prospects", label: "Prospects", icon: Target },
+  { slug: "admin-prospects", label: "Directory", icon: Target },
   { slug: "admin-clients", label: "Clients", icon: Users },
 ];
 const adminToolsNavItem: MemberNavItem = { slug: "admin-tools", label: "Tools", icon: Wrench };
@@ -3237,7 +3237,7 @@ const cleanProspectForm = (form: ProspectFormData) => ({
 
 type ProspectView = "directory" | "pipeline" | "tasks" | "calendar";
 const prospectViews: Array<{ id: ProspectView; label: string }> = [
-  { id: "directory", label: "Directory" },
+  { id: "directory", label: "Contact" },
   { id: "pipeline", label: "Pipeline" },
   { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
@@ -3427,7 +3427,7 @@ const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric",
 }).format(new Date(value));
 
-function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
+function ProspectDirectoryTable({ prospects, onOpen, onAdd, adding }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onAdd: () => void; adding: boolean }) {
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
   const [showScoringColumns, setShowScoringColumns] = useState(false);
   const [showDateColumns, setShowDateColumns] = useState(false);
@@ -3464,6 +3464,9 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
     <section className={`prospect-directory-body${showScoringColumns ? " is-score-expanded" : ""}${showDateColumns ? " is-date-expanded" : ""}`} aria-label="Prospect directory">
+      <div className="prospect-directory-actions">
+        <button type="button" aria-expanded={adding} onClick={onAdd}>{adding ? <X /> : <Plus />}{adding ? "Cancel" : "Contact"}</button>
+      </div>
       <div className="prospect-summary-grid" aria-label="Prospect directory summary">
         <article><span>Total Prospects</span><strong>{summary.prospects}</strong></article>
         <article><span>Engagements</span><strong>{summary.engagements}</strong></article>
@@ -3575,7 +3578,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
   const visibleProspects = prospects.filter((prospect) => !normalizedQuery || [prospect.display_name, prospect.contact_title, prospect.company_name, prospect.industry, prospect.email, prospect.business_email, prospect.phone, prospect.business_phone, prospect.website_url, prospect.facebook_url, prospect.instagram_url, prospect.linkedin_url, prospect.x_url, prospect.youtube_url, prospect.tiktok_url, prospect.status, prospect.problem_statement, prospect.desired_outcomes, prospect.proposed_solution, prospect.ideas, prospect.next_step, prospect.notes].join(" ").toLowerCase().includes(normalizedQuery));
   return (
     <>
-      <PageHead title="Prospects" intro="" bar={(
+      <PageHead title="Directory" intro="" bar={(
         <div className="toolbar admin-project-toolbar prospects-toolbar">
           <nav className="prospect-view-tabs" aria-label="Prospect views">
             {prospectViews.map(({ id, label }, index) => (
@@ -3588,11 +3591,8 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label={activeView === "tasks" ? "Search tasks" : "Search prospects"} placeholder={activeView === "tasks" ? "Search tasks" : "Search prospects"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
-            {activeView !== "tasks" && <button className="admin-add-project" type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>
-              {showForm ? <X /> : <Plus />} {showForm ? "Cancel" : "Add Prospect"}
-            </button>}
           </div>
         </div>
       )} />
@@ -3636,11 +3636,11 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           <ProspectScoreEditor title="Engagements" singular="Engagement" value={form.engagementEntries} onChange={(engagementEntries) => setForm({ ...form, engagementEntries })} showInitiated />
           <ProspectScoreEditor title="Ideas" singular="Idea" value={form.ideaEntries} onChange={(ideaEntries) => setForm({ ...form, ideaEntries })} showInitiated />
           <ProspectScoreEditor title="Projects" singular="Project" value={form.projectEntries} onChange={(projectEntries) => setForm({ ...form, projectEntries })} />
-          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Prospect"}</button></div>
+          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Contact"}</button></div>
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
-      {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
+      {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} onAdd={() => setShowForm((open) => !open)} adding={showForm} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
@@ -3696,7 +3696,7 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
   };
   return (
     <>
-      <button className="project-back prospect-back" type="button" onClick={onBack}><ArrowLeft /> Back to Prospects</button>
+      <button className="project-back prospect-back" type="button" onClick={onBack}><ArrowLeft /> Back to Directory</button>
       <PageHead title={prospect?.display_name || "Prospect"} intro="Edit this private prospect record. Changes do not create an account or send an invitation." />
       {message && <p className="profile-message" role="status">{message}</p>}
       {prospect && (
