@@ -3430,6 +3430,7 @@ const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
 function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
   const [showScoringColumns, setShowScoringColumns] = useState(false);
+  const [showDateColumns, setShowDateColumns] = useState(false);
   const sorted = useMemo(() => prospects.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
     const a = prospectSortValue(left.prospect, sort.key);
     const b = prospectSortValue(right.prospect, sort.key);
@@ -3444,7 +3445,8 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
     { key: "created", label: "Created" }, { key: "updated", label: "Updated" },
   ];
   const scoringColumnKeys = new Set<ProspectSortKey>(["engagements", "tone", "idea", "project"]);
-  const visibleColumns = columns.filter(({ key }) => showScoringColumns || !scoringColumnKeys.has(key));
+  const dateColumnKeys = new Set<ProspectSortKey>(["created", "updated"]);
+  const visibleColumns = columns.filter(({ key }) => (showScoringColumns || !scoringColumnKeys.has(key)) && (showDateColumns || !dateColumnKeys.has(key)));
   const summary = useMemo(() => {
     const engagements = prospects.reduce((total, prospect) => total + prospect.engagement_entries.length, 0);
     const ideas = prospects.reduce((total, prospect) => total + prospect.idea_entries.length, 0);
@@ -3469,12 +3471,13 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
         <article><span>Projects</span><strong>{summary.projects}</strong></article>
         <article><span>Average Tone</span><strong>{formatScore(summary.tone)}</strong></article>
       </div>
-      <div className={`prospect-directory-list${showScoringColumns ? " is-score-expanded" : ""}`} role="region" aria-label="Sortable prospect directory" tabIndex={0}>
+      <div className={`prospect-directory-list${showScoringColumns ? " is-score-expanded" : ""}${showDateColumns ? " is-date-expanded" : ""}`} role="region" aria-label="Sortable prospect directory" tabIndex={0}>
       <table>
         <thead><tr>{visibleColumns.map(({ key, label }) => <th className={`prospect-col prospect-col-${key}`} key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
           <div className="prospect-column-heading">
             <button className="prospect-sort-button" type="button" onClick={() => changeSort(key)} title={columnHelp[key] || `Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button>
             {key === "weight" && <button className="prospect-score-toggle" type="button" aria-expanded={showScoringColumns} aria-label={showScoringColumns ? "Collapse scoring columns" : "Expand scoring columns"} title={showScoringColumns ? "Hide Ngage, Tone, Idea, and Project" : "Show Ngage, Tone, Idea, and Project"} onClick={() => setShowScoringColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>}
+            {key === "stage" && <button className="prospect-date-toggle" type="button" aria-expanded={showDateColumns} aria-label={showDateColumns ? "Collapse date columns" : "Expand date columns"} title={showDateColumns ? "Hide Created and Updated" : "Show Created and Updated"} onClick={() => setShowDateColumns((current) => !current)}><ChevronRight aria-hidden="true" /></button>}
           </div>
         </th>)}</tr></thead>
         <tbody>{sorted.map((prospect) => {
@@ -3490,8 +3493,8 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
             <td className="prospect-col prospect-col-name"><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td className="prospect-col prospect-col-organization">{prospect.company_name || "—"}</td><td className="prospect-col prospect-col-phone">{phone || "—"}</td><td className="prospect-col prospect-col-email">{email || "—"}</td>
             <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td><td className="prospect-col prospect-col-stage">{prospect.status}</td>
-            <td className="prospect-col prospect-col-created"><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
-            <td className="prospect-col prospect-col-updated"><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
+            {showDateColumns && <><td className="prospect-col prospect-col-created"><time dateTime={prospect.created_at}>{formatProspectDate(prospect.created_at)}</time></td>
+            <td className="prospect-col prospect-col-updated"><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td></>}
           </tr>;
         })}</tbody>
       </table>
@@ -5628,7 +5631,7 @@ function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNo
   const context = structuredPageContext[title];
   return (
     <>
-      <div className="member-page-freeze">
+      <div className="member-page-freeze page-head-freeze">
         <header className="member-page-head">
           <h1>{title}</h1>
         </header>
@@ -5636,6 +5639,7 @@ function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNo
         {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
         {!bar && !context && <div className="member-page-divider" aria-hidden="true" />}
       </div>
+      <div className="page-head-freeze-spacer" aria-hidden="true" />
     </>
   );
 }
