@@ -6128,7 +6128,7 @@ function MemberHub() {
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
     dashboard: <Dashboard role={role} />,
     projects: <ProjectsPage isAdmin={role === "admin"} />,
-    teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={false} /></>,
+    teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={role === "admin"} /></>,
     "team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin={false} onBack={backToTeams} onSaved={openTeam} /> : <VentureTeamsPage onOpen={openTeam} isAdmin={false} />,
     legal: <AgreementsPage isAdmin={role === "admin"} />,
     "beta-programs": <BetaPage />,
