@@ -3295,8 +3295,24 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
   const pipelineRows = useMemo<PipelineRow[]>(() => prospects.flatMap<PipelineRow>((prospect) => prospect.opportunity_entries.length
     ? prospect.opportunity_entries.map((opportunity): PipelineRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))
     : [{ id: `${prospect.id}:empty`, prospect, opportunity: null }]), [prospects]);
+  const countRows = (statuses: AdminProspect["status"][]) => pipelineRows.filter(({ prospect }) => statuses.includes(prospect.status)).length;
+  const summary = {
+    total: pipelineRows.length,
+    discovery: countRows(["new", "contacted", "discovery"]),
+    qualification: countRows(["qualified", "qualification"]),
+    inProgress: countRows(["solution", "proposal", "negotiation"]),
+    closed: countRows(["won", "lost", "closed"]),
+  };
   return (
-    <div className="prospect-pipeline" aria-label="Prospect pipeline">
+    <section className="prospect-pipeline-body" aria-label="Prospect pipeline">
+      <div className="prospect-summary-grid" aria-label="Pipeline summary">
+        <article><span>Total Opportunities</span><strong>{summary.total}</strong></article>
+        <article><span>Discovery</span><strong>{summary.discovery}</strong></article>
+        <article><span>Qualification</span><strong>{summary.qualification}</strong></article>
+        <article><span>In Progress</span><strong>{summary.inProgress}</strong></article>
+        <article><span>Closed</span><strong>{summary.closed}</strong></article>
+      </div>
+      <div className="prospect-pipeline" aria-label="Pipeline stages">
       {prospectPipelineStages.map((stage) => {
         const stageRows = pipelineRows.filter(({ prospect }) => stage.statuses.includes(prospect.status));
         return (
@@ -3320,7 +3336,8 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
           </section>
         );
       })}
-    </div>
+      </div>
+    </section>
   );
 }
 
@@ -3847,7 +3864,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
           <div className="admin-project-toolbar-actions">
             <label className="search">
               <Search size={18} />
-              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : activeView === "network" ? "Search network" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : activeView === "network" ? "Search Network" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+              <input aria-label={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search team" : activeView === "network" ? "Search network" : activeView === "pipeline" ? "Search pipeline" : "Search directory"} placeholder={activeView === "tasks" ? "Search tasks" : activeView === "team" ? "Search Team" : activeView === "network" ? "Search Network" : activeView === "pipeline" ? "Search Pipeline" : "Search Directory"} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
             </label>
           </div>
         </div>
