@@ -3463,7 +3463,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
   };
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
-    <section className="prospect-directory-body" aria-label="Prospect directory">
+    <section className={`prospect-directory-body${showScoringColumns ? " is-score-expanded" : ""}${showDateColumns ? " is-date-expanded" : ""}`} aria-label="Prospect directory">
       <div className="prospect-summary-grid" aria-label="Prospect directory summary">
         <article><span>Total Prospects</span><strong>{summary.prospects}</strong></article>
         <article><span>Engagements</span><strong>{summary.engagements}</strong></article>
