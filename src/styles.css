@@ -843,9 +843,8 @@ body.modal-open { overflow:hidden; }
 .prospect-summary-grid-standard{align-items:stretch;grid-auto-rows:1fr;box-sizing:border-box}
 .prospect-summary-grid-standard article{box-sizing:border-box;width:100%;height:100%}
 .prospect-directory-actions{position:sticky;top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 5px);z-index:11}
-.prospect-directory-list th,.prospect-team-list th,.prospect-task-list th,.prospect-pipeline-stage>header{top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 49px)}
+.prospect-directory-list th,.prospect-team-list th,.prospect-pipeline-stage>header{top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 49px)}
 .prospect-task-list{overflow:auto;border-top:0}
-.prospect-task-list th{position:sticky;z-index:8;background:#fff;box-shadow:inset 0 -1px #d9e1e5}
 
 /* One directory row per idea/project; score and date groups remain independently collapsible. */
 .prospect-directory-body.is-score-expanded{width:max(100%,1496px)}
