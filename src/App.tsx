@@ -4006,7 +4006,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
   );
 }
 
-function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; onBack: () => void }) {
+function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: string; onBack: () => void; onView: (view: ProspectView) => void }) {
   const [prospect, setProspect] = useState<AdminProspect | null>(null);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
   const [projectOptions, setProjectOptions] = useState<AdminProjectOption[]>([]);
@@ -4054,10 +4054,45 @@ function AdminProspectDetailPage({ prospectId, onBack }: { prospectId: string; o
       setConfirmDelete(false);
     }
   };
+  const detailSummary = useMemo(() => {
+    const opportunities = form.opportunityEntries;
+    const engagements = opportunities.reduce((total, opportunity) => total + opportunity.engagements.length, 0);
+    const ideas = opportunities.filter((opportunity) => opportunity.idea.trim()).length;
+    const projects = opportunities.filter((opportunity) => opportunity.project.trim()).length;
+    const tones = opportunities.flatMap((opportunity) => [
+      ...(opportunity.idea.trim() ? [opportunity.tone] : []),
+      ...(opportunity.project.trim() ? [opportunity.projectTone] : []),
+      ...opportunity.engagements.map((engagement) => engagement.tone),
+    ]);
+    const averageTone = tones.length ? tones.reduce<number>((total, tone) => total + tone, 0) / tones.length : 0;
+    return { engagements, ideas, projects, averageTone };
+  }, [form.opportunityEntries]);
   return (
     <>
-      <button className="project-back prospect-back" type="button" onClick={onBack}><ArrowLeft /> Back to Directory</button>
-      <PageHead title={prospect?.display_name || "Prospect"} intro="Edit this private prospect record. Changes do not create an account or send an invitation." />
+      <PageHead title={prospect?.display_name || "Contact"} bar={(
+        <div className="toolbar admin-project-toolbar prospects-toolbar prospect-detail-toolbar">
+          <nav className="prospect-view-tabs" aria-label="Directory views">
+            {prospectViews.map(({ id, label }, index) => (
+              <span key={id}>
+                {index > 0 && <i aria-hidden="true">/</i>}
+                <button className={id === "directory" ? "active" : undefined} type="button" aria-current={id === "directory" ? "page" : undefined} onClick={() => onView(id)}>{label}</button>
+              </span>
+            ))}
+          </nav>
+        </div>
+      )} />
+      <section className="prospect-detail-overview" aria-label="Contact summary">
+        <div className="prospect-detail-back-row">
+          <button type="button" onClick={onBack}><ArrowLeft /> Contacts</button>
+        </div>
+        {prospect && <div className="prospect-summary-grid prospect-summary-grid-standard">
+          <article><span>Engagements</span><strong>{detailSummary.engagements}</strong></article>
+          <article><span>Ideas</span><strong>{detailSummary.ideas}</strong></article>
+          <article><span>Projects</span><strong>{detailSummary.projects}</strong></article>
+          <article><span>Budget</span><strong className="prospect-detail-budget">{form.budgetRange.trim() || "Not set"}</strong></article>
+          <article><span>Average Tone</span><strong>{detailSummary.averageTone.toFixed(1)}</strong></article>
+        </div>}
+      </section>
       {message && <p className="profile-message" role="status">{message}</p>}
       {prospect && (
         <form className="prospect-detail-form" onSubmit={submit}>
@@ -6308,6 +6343,13 @@ function MemberHub() {
     setPage("admin-prospect-detail");
     window.scrollTo(0, 0);
   };
+  const openProspectView = (view: ProspectView) => {
+    const query = view === "directory" ? "" : `?view=${encodeURIComponent(view)}`;
+    window.history.pushState({}, "", `/member/admin-prospects${query}`);
+    setProspectId("");
+    setPage("admin-prospects");
+    window.scrollTo(0, 0);
+  };
   const openTeam = (id: string, source?: string) => {
     const base = role === "admin" ? "admin-teams" : "teams";
     window.history.pushState({}, "", `/member/${base}/${id}${source ? `?source=${encodeURIComponent(source)}` : ""}`);
@@ -6336,7 +6378,7 @@ function MemberHub() {
     ...(role === "admin" ? {
       "admin-profile": <ProfilePage identity={identity} role={role} onSaved={setIdentity} />,
       "admin-prospects": <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
-      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => navigate("admin-prospects")} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
+      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => openProspectView("directory")} onView={openProspectView} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
       "admin-team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin onBack={backToTeams} onSaved={openTeam} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
       "admin-clients": <AdminUsersPage currentAuthUserId={identity.id} roleFilter="client" />,
       "admin-tools": <AdminToolsPage />,

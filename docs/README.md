@@ -13,6 +13,7 @@ This directory is the canonical reference for the Orbit Systems / OSai website e
 | [Project access requests](architecture/project-access-requests.md) | Discoverable member project previews, project-specific requests, administrator review, Legal assignment, and email delivery |
 | [Project roles, Legal documents, Teams, and access model](architecture/project-roles-legal-teams-access-model.md) | Proposed role definitions, Team membership, Legal readiness, approval states, authorization rules, edge cases, and owner decisions required before implementation |
 | [Idea and Project Teams](product/feature-specs/idea-project-teams.md) | Team ownership planning, decision hierarchy, participation scope, proposed IP treatment, and member visibility |
+| [Prospect Contact Detail](product/feature-specs/prospect-contact-detail.md) | Directory contact-detail header, navigation, summary metrics, editable sections, and responsive behavior |
 | [DocuSign integration](architecture/docusign-integration.md) | General NDA template setup, embedded signing, envelope status, credentials, and production security boundary |
 | [Access request and approval flow](access/access-request-and-approval.md) | Neon-backed identity setup, email validation, pending approval, administrative decisions, and confirmation messages |
 | [Lifecycle tracking and nudges](operations/lifecycle-tracking-and-nudges.md) | Admin lifecycle tracking, stalled-state detection, reminders, escalation, and audit requirements |
