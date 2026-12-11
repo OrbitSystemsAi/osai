@@ -3427,7 +3427,7 @@ const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric",
 }).format(new Date(value));
 
-function ProspectDirectoryTable({ prospects, onOpen, onAdd, adding }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onAdd: () => void; adding: boolean }) {
+function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [sort, setSort] = useState<{ key: ProspectSortKey; direction: "asc" | "desc" }>({ key: "weight", direction: "desc" });
   const [showScoringColumns, setShowScoringColumns] = useState(false);
   const [showDateColumns, setShowDateColumns] = useState(false);
@@ -3464,9 +3464,6 @@ function ProspectDirectoryTable({ prospects, onOpen, onAdd, adding }: { prospect
   const changeSort = (key: ProspectSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return (
     <section className={`prospect-directory-body${showScoringColumns ? " is-score-expanded" : ""}${showDateColumns ? " is-date-expanded" : ""}`} aria-label="Prospect directory">
-      <div className="prospect-directory-actions">
-        <button type="button" aria-expanded={adding} onClick={onAdd}>{adding ? <X /> : <Plus />}{adding ? "Cancel" : "Contact"}</button>
-      </div>
       <div className="prospect-summary-grid" aria-label="Prospect directory summary">
         <article><span>Total Prospects</span><strong>{summary.prospects}</strong></article>
         <article><span>Engagements</span><strong>{summary.engagements}</strong></article>
@@ -3596,6 +3593,9 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           </div>
         </div>
       )} />
+      {activeView === "directory" && <div className="prospect-directory-actions">
+        <button type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Contact"}</button>
+      </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
           <fieldset>
@@ -3640,7 +3640,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
-      {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} onAdd={() => setShowForm((open) => !open)} adding={showForm} />}
+      {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />}
       {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} />}
