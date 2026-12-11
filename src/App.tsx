@@ -3331,22 +3331,57 @@ function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?:
   const [teams, setTeams] = useState<VentureTeam[]>([]);
   const [sources, setSources] = useState<TeamData["sources"]>();
   const [message, setMessage] = useState("Loading teams…");
+  const [sort, setSort] = useState<{ key: "type" | "title" | "members" | "owner" | "decision" | "status" | "updated"; direction: "asc" | "desc" }>({ key: "title", direction: "asc" });
   useEffect(() => { adminRequest("/api/teams").then((data: TeamData) => { setTeams(data.teams || []); setSources(data.sources); setMessage(""); }).catch((error) => setMessage(error instanceof Error ? error.message : "Could not load teams.")); }, []);
   const query = searchQuery.trim().toLowerCase();
-  const visible = teams.filter((team) => !query || [team.title, team.source_type, ...team.members.flatMap((member) => [member.name, member.teamRole, member.participationScope])].join(" ").toLowerCase().includes(query));
-  const candidateCount = isAdmin ? (sources?.projects || []).filter((project) => !teams.some((team) => team.project_id === project.id) && (!query || project.title.toLowerCase().includes(query))).length + (sources?.ideas || []).filter((idea) => !teams.some((team) => team.prospect_id === idea.prospect_id && team.opportunity_id === idea.opportunity_id) && (!query || `${idea.title} ${idea.prospect_name}`.toLowerCase().includes(query))).length : 0;
+  const rows = useMemo(() => {
+    const prepared = teams.map((team) => {
+      const owner = team.members.find((member) => member.teamRole === "primary_owner") || team.members.find((member) => member.teamRole === "co_owner");
+      return { id: team.id, source: "", type: team.source_type, title: team.title, members: team.members.length, owner: owner?.name || "—", decision: team.decision_structure || "Not entered", status: "Prepared", updated: team.updated_at };
+    });
+    if (!isAdmin) return prepared;
+    const projects = (sources?.projects || []).filter((project) => !teams.some((team) => team.project_id === project.id)).map((project) => ({ id: `project:${project.id}`, source: `project:${project.id}`, type: "project" as const, title: project.title, members: 0, owner: "—", decision: "Not entered", status: "Not prepared", updated: "" }));
+    const ideas = (sources?.ideas || []).filter((idea) => !teams.some((team) => team.prospect_id === idea.prospect_id && team.opportunity_id === idea.opportunity_id)).map((idea) => ({ id: `idea:${idea.prospect_id}:${idea.opportunity_id}`, source: `idea:${idea.prospect_id}:${idea.opportunity_id}`, type: "idea" as const, title: idea.title, members: 0, owner: idea.prospect_name || "—", decision: "Not entered", status: "Not prepared", updated: "" }));
+    return [...prepared, ...projects, ...ideas];
+  }, [isAdmin, sources, teams]);
+  const visible = useMemo(() => rows.filter((row) => !query || [row.type, row.title, row.owner, row.decision, row.status].join(" ").toLowerCase().includes(query)).map((row, index) => ({ row, index })).sort((left, right) => {
+    const a = left.row[sort.key];
+    const b = right.row[sort.key];
+    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
+  }).map(({ row }) => row), [query, rows, sort]);
+  const summary = useMemo(() => ({
+    teams: rows.length,
+    projects: rows.filter((row) => row.type === "project").length,
+    ideas: rows.filter((row) => row.type === "idea").length,
+    members: new Set(teams.flatMap((team) => team.members.map((member) => member.prospectId || member.authUserId || member.email || member.name))).size,
+    prepared: teams.length,
+  }), [rows, teams]);
+  const columns = [
+    ["type", "Type"], ["title", "Idea / Project"], ["members", "Team Members"], ["owner", "Primary Owner"],
+    ["decision", "Decision Structure"], ["status", "Status"], ["updated", "Updated"],
+  ] as const;
+  const changeSort = (key: typeof sort.key) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   return <section className="venture-teams-body" aria-label="Idea and project teams">
     {message && <p className="profile-message" role="status">{message}</p>}
-    <div className="venture-teams-grid">
-      {visible.map((team) => <button type="button" onClick={() => onOpen(team.id)} key={team.id}>
-        <span>{team.source_type === "project" ? "Project" : "Idea"}</span><strong>{team.title}</strong>
-        <small>{team.members.length} {team.members.length === 1 ? "team member" : "team members"}</small>
-        <div>{team.members.slice(0, 4).map((member) => <i key={member.id || member.prospectId || member.authUserId}>{member.name} · {teamRoleLabels[member.teamRole]}</i>)}</div>
-      </button>)}
-      {isAdmin && (sources?.projects || []).filter((project) => !teams.some((team) => team.project_id === project.id) && (!query || project.title.toLowerCase().includes(query))).map((project) => <button type="button" onClick={() => onOpen("new", `project:${project.id}`)} key={`project:${project.id}`}><span>Project</span><strong>{project.title}</strong><small>Team details not prepared</small></button>)}
-      {isAdmin && (sources?.ideas || []).filter((idea) => !teams.some((team) => team.prospect_id === idea.prospect_id && team.opportunity_id === idea.opportunity_id) && (!query || `${idea.title} ${idea.prospect_name}`.toLowerCase().includes(query))).map((idea) => <button type="button" onClick={() => onOpen("new", `idea:${idea.prospect_id}:${idea.opportunity_id}`)} key={`idea:${idea.prospect_id}:${idea.opportunity_id}`}><span>Idea</span><strong>{idea.title}</strong><small>{idea.prospect_name} · Team details not prepared</small></button>)}
+    <div className="prospect-summary-grid" aria-label="Team directory summary">
+      <article><span>Total Teams</span><strong>{summary.teams}</strong></article>
+      <article><span>Projects</span><strong>{summary.projects}</strong></article>
+      <article><span>Ideas</span><strong>{summary.ideas}</strong></article>
+      <article><span>Team Members</span><strong>{summary.members}</strong></article>
+      <article><span>Prepared</span><strong>{summary.prepared}</strong></article>
     </div>
-    {!message && !visible.length && !candidateCount && <p className="project-directory-empty">{isAdmin ? "No Ideas or Projects are available for Team planning." : "You do not have an assigned Idea or Project Team yet."}</p>}
+    <div className="prospect-team-list" role="region" aria-label="Sortable team directory" tabIndex={0}>
+      <table>
+        <thead><tr>{columns.map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={`Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
+        <tbody>{visible.map((row) => <tr key={row.id} onClick={() => onOpen(row.source ? "new" : row.id, row.source || undefined)}>
+          <td>{row.type === "project" ? "Project" : "Idea"}</td>
+          <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(row.source ? "new" : row.id, row.source || undefined); }}>{row.title}</button></td>
+          <td>{row.members}</td><td>{row.owner}</td><td>{row.decision}</td><td>{row.status}</td><td>{row.updated ? formatProspectDate(row.updated) : "—"}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    {!message && !visible.length && <p className="project-directory-empty">{isAdmin ? "No Ideas or Projects are available for Team planning." : "You do not have an assigned Idea or Project Team yet."}</p>}
   </section>;
 }
 
