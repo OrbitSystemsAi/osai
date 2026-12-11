@@ -3636,6 +3636,14 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
     else url.searchParams.set("view", view);
     window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
     setActiveView(view);
+    setShowForm(false);
+  };
+  const toggleCreateForm = () => {
+    setShowForm((open) => {
+      const nextOpen = !open;
+      if (nextOpen) setForm(activeView === "team" ? { ...emptyProspectForm(), teamFunction: "internal_team" } : emptyProspectForm());
+      return nextOpen;
+    });
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -3688,8 +3696,8 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
           </div>
         </div>
       )} />
-      {activeView === "directory" && <div className="prospect-directory-actions">
-        <button type="button" aria-expanded={showForm} onClick={() => setShowForm((open) => !open)}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Contact"}</button>
+      {(activeView === "directory" || activeView === "team") && <div className="prospect-directory-actions">
+        <button type="button" aria-expanded={showForm} onClick={toggleCreateForm}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : activeView === "team" ? "Colleague" : "Contact"}</button>
       </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
@@ -3729,7 +3737,7 @@ function AdminProspectsPage({ onOpen }: { onOpen: (prospectId: string) => void }
             </div>
           </fieldset>
           <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} />
-          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : "Add Contact"}</button></div>
+          <div className="prospect-form-actions"><button type="submit" disabled={saving}>{saving ? "Adding…" : activeView === "team" ? "Add Colleague" : "Add Contact"}</button></div>
         </form>
       )}
       {message && <p className="profile-message" role="status">{message}</p>}
