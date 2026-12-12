@@ -4082,7 +4082,7 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
         </div>
       )} />
       <div className="prospect-directory-actions prospect-detail-back-row">
-        <button type="button" onClick={onBack}><ArrowLeft /> Contacts</button>
+        <button type="button" onClick={onBack}><ArrowLeft /> All Contacts</button>
       </div>
       {prospect && <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Contact summary">
           <article><span>Engagements</span><strong>{detailSummary.engagements}</strong></article>
