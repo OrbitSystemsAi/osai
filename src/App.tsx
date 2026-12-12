@@ -4126,7 +4126,6 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
               <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
-              <label>Team function<select value={form.teamFunction} onChange={(event) => setForm({ ...form, teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not on team</option>{Object.entries(prospectTeamFunctionLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
             </div>
           </fieldset>
           <fieldset>
