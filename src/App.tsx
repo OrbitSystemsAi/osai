@@ -4084,16 +4084,17 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
       <div className="prospect-directory-actions prospect-detail-back-row">
         <button type="button" onClick={onBack}><ArrowLeft /> All Contacts</button>
       </div>
-      {prospect && <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Contact summary">
+      <div className="prospect-detail-body">
+        {prospect && <div className="prospect-summary-grid prospect-summary-grid-standard" aria-label="Contact summary">
           <article><span>Engagements</span><strong>{detailSummary.engagements}</strong></article>
           <article><span>Ideas</span><strong>{detailSummary.ideas}</strong></article>
           <article><span>Projects</span><strong>{detailSummary.projects}</strong></article>
           <article><span>Budget</span><strong className="prospect-detail-budget">{form.budgetRange.trim() || "Not set"}</strong></article>
           <article><span>Average Tone</span><strong>{detailSummary.averageTone.toFixed(1)}</strong></article>
-      </div>}
-      {message && <p className="profile-message" role="status">{message}</p>}
-      {prospect && (
-        <form className="prospect-detail-form" onSubmit={submit}>
+        </div>}
+        {message && <p className="profile-message" role="status">{message}</p>}
+        {prospect && (
+          <form className="prospect-detail-form" onSubmit={submit}>
           <fieldset>
             <legend>Contact</legend>
             <div className="prospect-form-grid">
@@ -4147,8 +4148,9 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
               )}
             </div>
           </div>
-        </form>
-      )}
+          </form>
+        )}
+      </div>
     </>
   );
 }
