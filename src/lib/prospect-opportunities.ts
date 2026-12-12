@@ -7,12 +7,19 @@ export type ProspectOpportunityEntry = {
   id: string
   ideaDate: string
   idea: string
+  ideaDescription: string
   initiated: 'client' | 'osai'
   tone: -1 | 0 | 1
   teamFunction: ProspectTeamFunction
   projectDate: string
+  completedDate: string
   project: string
   projectTone: -1 | 0 | 1
+  investmentVisibility: 'private' | 'open'
+  investorWatching: number
+  investorCommitted: number
+  investmentCommittedDollars: number
+  investmentCommittedPercent: number
   engagements: ProspectEngagementEntry[]
 }
 
@@ -29,13 +36,20 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
     const id = typeof record.id === 'string' ? record.id.trim() : ''
     const ideaDate = typeof record.ideaDate === 'string' ? record.ideaDate.trim() : ''
     const idea = typeof record.idea === 'string' ? record.idea.trim() : ''
+    const ideaDescription = typeof record.ideaDescription === 'string' ? record.ideaDescription.trim() : ''
     const initiated = record.initiated === 'client' ? 'client' : record.initiated === 'osai' || record.initiated === undefined ? 'osai' : null
     const tone = Number(record.tone)
     const project = typeof record.project === 'string' ? record.project.trim() : ''
     const projectDate = typeof record.projectDate === 'string' ? record.projectDate.trim() : ''
+    const completedDate = typeof record.completedDate === 'string' ? record.completedDate.trim() : ''
     const projectTone = Number(record.projectTone ?? 0)
+    const investmentVisibility = record.investmentVisibility === 'open' ? 'open' : record.investmentVisibility === 'private' || record.investmentVisibility === undefined ? 'private' : null
+    const investorWatching = Number(record.investorWatching ?? 0)
+    const investorCommitted = Number(record.investorCommitted ?? 0)
+    const investmentCommittedDollars = Number(record.investmentCommittedDollars ?? 0)
+    const investmentCommittedPercent = Number(record.investmentCommittedPercent ?? 0)
     const teamFunction = record.teamFunction === undefined || record.teamFunction === null ? '' : typeof record.teamFunction === 'string' && teamFunctions.has(record.teamFunction as ProspectTeamFunction) ? record.teamFunction as ProspectTeamFunction : null
-    if (!id || id.length > 100 || idea.length > 500 || project.length > 500 || initiated === null || teamFunction === null || !tones.has(tone) || !tones.has(projectTone) || (ideaDate && !datePattern.test(ideaDate)) || (projectDate && !datePattern.test(projectDate))) return null
+    if (!id || id.length > 100 || idea.length > 500 || ideaDescription.length > 4000 || project.length > 500 || initiated === null || teamFunction === null || investmentVisibility === null || !tones.has(tone) || !tones.has(projectTone) || (ideaDate && !datePattern.test(ideaDate)) || (projectDate && !datePattern.test(projectDate)) || (completedDate && !datePattern.test(completedDate)) || !Number.isInteger(investorWatching) || investorWatching < 0 || !Number.isInteger(investorCommitted) || investorCommitted < 0 || !Number.isFinite(investmentCommittedDollars) || investmentCommittedDollars < 0 || !Number.isFinite(investmentCommittedPercent) || investmentCommittedPercent < 0 || investmentCommittedPercent > 100) return null
     if (!Array.isArray(record.engagements) || record.engagements.length > 200) return null
     const engagements: ProspectEngagementEntry[] = []
     for (const engagementItem of record.engagements) {
@@ -49,7 +63,7 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
       if (!engagementId || engagementId.length > 100 || !label || label.length > 500 || !tones.has(engagementTone) || engagementInitiated === null || (date && !datePattern.test(date))) return null
       engagements.push({ id: engagementId, label, tone: engagementTone as -1 | 0 | 1, initiated: engagementInitiated, date })
     }
-    if (idea || project || engagements.length) opportunities.push({ id, ideaDate, idea, initiated, tone: tone as -1 | 0 | 1, teamFunction, projectDate, project, projectTone: projectTone as -1 | 0 | 1, engagements })
+    if (idea || project || engagements.length) opportunities.push({ id, ideaDate, idea, ideaDescription, initiated, tone: tone as -1 | 0 | 1, teamFunction, projectDate, completedDate, project, projectTone: projectTone as -1 | 0 | 1, investmentVisibility, investorWatching, investorCommitted, investmentCommittedDollars, investmentCommittedPercent, engagements })
   }
   return opportunities
 }

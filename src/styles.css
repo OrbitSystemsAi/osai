@@ -885,11 +885,20 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-form .prospect-label-text{display:inline-flex;align-items:baseline;gap:2px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit}.prospect-detail-form .prospect-required-marker{color:#c83b2e;font-size:12px;font-weight:800}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}
-.prospect-opportunity-idea-row{grid-template-columns:140px minmax(280px,2fr) 140px 120px 180px}
-.prospect-opportunity-project-row{grid-template-columns:140px minmax(280px,1fr) 120px}
-.prospect-opportunity-engagement{grid-template-columns:140px minmax(280px,1fr) 140px 120px 42px}
 .prospect-opportunity-card>header{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .prospect-opportunity-card>header>button{display:grid;place-items:center;width:42px;height:42px;border:0;background:transparent;color:#9d3428;cursor:pointer}
+.prospect-opportunity-title{flex:1;min-width:0;padding:4px 8px!important;color:#0c1b2a!important;font:800 22px/1.25 Manrope,sans-serif!important;letter-spacing:-.03em}
+.prospect-opportunity-meta-row,.prospect-opportunity-investment-row,.prospect-opportunity-dates-row{display:grid;align-items:center;gap:12px}
+.prospect-opportunity-meta-row{grid-template-columns:180px 180px 170px max-content}
+.prospect-opportunity-investment-row{grid-template-columns:180px repeat(4,minmax(110px,1fr)) 180px;padding:12px 0;background:#f7f9fa}
+.prospect-opportunity-investment-row>*{min-width:0}
+.prospect-ip-link{width:max-content;padding:8px 4px;border:0;border-bottom:1px solid currentColor;background:transparent;color:#0c5d78;font:700 11px/1.2 Manrope,sans-serif;cursor:pointer}
+.prospect-ip-link:hover,.prospect-ip-link:focus-visible{color:#ff7a00;outline:0}
+.prospect-opportunity-dates-row{grid-template-columns:repeat(3,minmax(180px,1fr));padding:4px 0}
+.prospect-opportunity-dates-row>div{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:10px;color:#607485;font:700 10px/1.2 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.prospect-opportunity-idea-copy{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(360px,2fr);gap:12px}
+.prospect-opportunity-engagements{padding-top:6px;border-top:0}
+.prospect-opportunity-engagement{grid-template-columns:150px minmax(280px,1fr) 170px 120px 42px;align-items:center}
 .prospect-detail-actions{padding-top:24px;border-top:1px solid #d9e1e5}
-@media(max-width:1050px){.prospect-opportunity-idea-row{grid-template-columns:140px minmax(240px,1fr) 140px 120px}.prospect-opportunity-idea-row label:last-child{grid-column:2/5}.prospect-opportunity-project-row{grid-template-columns:140px 1fr 120px}.prospect-opportunity-engagement{grid-template-columns:140px 1fr 140px 120px 42px}}
-@media(max-width:780px){.prospect-detail-toolbar{overflow-x:auto}.prospect-opportunity-idea-row,.prospect-opportunity-project-row,.prospect-opportunity-engagement{grid-template-columns:1fr 1fr}.prospect-opportunity-idea-row label:last-child{grid-column:auto}.prospect-opportunity-engagement>button{grid-column:2;grid-row:1;justify-self:end}}
+@media(max-width:1250px){.prospect-opportunity-investment-row{grid-template-columns:repeat(3,minmax(140px,1fr))}.prospect-opportunity-meta-row{grid-template-columns:repeat(3,minmax(150px,1fr))}.prospect-ip-link{grid-column:1/-1}.prospect-opportunity-engagement{grid-template-columns:140px 1fr 150px 110px 42px}}
+@media(max-width:780px){.prospect-detail-toolbar{overflow-x:auto}.prospect-opportunity-meta-row,.prospect-opportunity-investment-row,.prospect-opportunity-dates-row,.prospect-opportunity-idea-copy,.prospect-opportunity-engagement{grid-template-columns:1fr}.prospect-ip-link{grid-column:auto}.prospect-opportunity-engagement>button{justify-self:end}.prospect-opportunity-title{font-size:18px!important}}

@@ -111,6 +111,14 @@ The administrative Directory keeps relationship contacts separate from Idea and 
 - Summary tiles show the total Network and counts for Sales Affiliates, Venture Partners, Advisors, and Delivery Partners.
 - Creating a Network connection starts a prospect record with the relationship function set to Other until the administrator selects a more specific function.
 
+### Contact Idea and Project planning
+
+Each contact opportunity keeps its Idea, optional Project, relationship function, milestone dates, engagements, and internal investment-readiness indicators together. The relationship function is scoped to that Idea or Project rather than to the contact as a whole. The **IP Assignments** action opens the existing Team planning record, where proposed ownership, decision authority, and proposed IP treatment remain preparatory inputs for later legal-document review.
+
+Investment visibility, watching, commitment count, dollar amount, and percentage are internal planning indicators only. They do not accept funds, create a binding commitment, establish investor eligibility, or constitute an investment offer or securities transaction. Any future external investment experience remains blocked pending qualified legal review and an approved compliant operating model.
+
+Dated engagements are stored once under their Idea or Project. Directory Tasks and Calendar surface those same engagement records and route administrators back to the contact record for editing, avoiding duplicate activity records.
+
 The Team page should show durable system data rather than manually entered names.
 
 ### Team row fields

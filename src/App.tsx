@@ -3131,8 +3131,15 @@ const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   opportunityEntries: (prospect.opportunity_entries || []).map((entry) => ({
     ...entry,
     ideaDate: entry.ideaDate || "",
+    ideaDescription: entry.ideaDescription || "",
     projectDate: entry.projectDate || "",
+    completedDate: entry.completedDate || "",
     teamFunction: entry.teamFunction || prospect.team_function || "",
+    investmentVisibility: entry.investmentVisibility || "private",
+    investorWatching: entry.investorWatching || 0,
+    investorCommitted: entry.investorCommitted || 0,
+    investmentCommittedDollars: entry.investmentCommittedDollars || 0,
+    investmentCommittedPercent: entry.investmentCommittedPercent || 0,
   })),
   problemStatement: prospect.problem_statement,
   desiredOutcomes: prospect.desired_outcomes, proposedSolution: prospect.proposed_solution, ideas: prospect.ideas,
@@ -3221,39 +3228,55 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
   );
 }
 
-function ProspectOpportunityEditor({ value, onChange, projects }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void; projects: AdminProjectOption[] }) {
+function ProspectOpportunityEditor({ value, onChange, projects, onOpenIpAssignments }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void; projects: AdminProjectOption[]; onOpenIpAssignments?: (opportunity: ProspectOpportunityEntry) => void }) {
   const updateOpportunity = (id: string, next: Partial<ProspectOpportunityEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
-  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), ideaDate: new Date().toISOString().slice(0, 10), idea: "", initiated: "osai", tone: 0, teamFunction: "", projectDate: "", project: "", projectTone: 0, engagements: [] }]);
+  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), ideaDate: new Date().toISOString().slice(0, 10), idea: "", ideaDescription: "", initiated: "osai", tone: 0, teamFunction: "", projectDate: "", completedDate: "", project: "", projectTone: 0, investmentVisibility: "private", investorWatching: 0, investorCommitted: 0, investmentCommittedDollars: 0, investmentCommittedPercent: 0, engagements: [] }]);
   const addEngagement = (opportunity: ProspectOpportunityEntry) => updateOpportunity(opportunity.id, { engagements: [...opportunity.engagements, { id: crypto.randomUUID(), label: "", date: new Date().toISOString().slice(0, 10), initiated: "osai", tone: 0 }] });
   const projectOptions = useMemo(() => [...projects].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" })), [projects]);
   return (
     <fieldset className="prospect-opportunity-editor">
       <legend>Ideas &amp; Projects</legend>
-      <p className="prospect-fieldset-help">Keep each idea separate, record this contact’s function for that business, assign its project when approved, and keep every date with its related activity.</p>
       <div className="prospect-opportunity-cards">
         {value.map((opportunity, index) => (
           <section className="prospect-opportunity-card" key={opportunity.id}>
-            <header><strong>Idea {index + 1}</strong><button type="button" aria-label={`Delete idea ${index + 1}`} onClick={() => onChange(value.filter((entry) => entry.id !== opportunity.id))}><Trash2 /></button></header>
-            <div className="prospect-opportunity-fields prospect-opportunity-idea-row">
-              <label>Date<input type="date" value={opportunity.ideaDate} onChange={(event) => updateOpportunity(opportunity.id, { ideaDate: event.target.value })} /></label>
-              <label>Idea<input maxLength={500} placeholder="Describe the opportunity" value={opportunity.idea} onChange={(event) => updateOpportunity(opportunity.id, { idea: event.target.value })} /></label>
-              <label>Initiated<select value={opportunity.initiated} onChange={(event) => updateOpportunity(opportunity.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
-              <label>Tone<select value={opportunity.tone} onChange={(event) => updateOpportunity(opportunity.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
-              <label>Team function<select value={opportunity.teamFunction} onChange={(event) => updateOpportunity(opportunity.id, { teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not assigned</option>{Object.entries(prospectTeamFunctionLabels).map(([functionValue, label]) => <option value={functionValue} key={functionValue}>{label}</option>)}</select></label>
+            <header>
+              <select className="prospect-opportunity-title" aria-label={`Project name ${index + 1}`} value={opportunity.project} onChange={(event) => { const project = event.target.value; updateOpportunity(opportunity.id, { project, projectDate: project ? opportunity.projectDate || new Date().toISOString().slice(0, 10) : "" }); }}>
+                <option value="">Project Pending {String(index + 1).padStart(2, "0")}</option>
+                {opportunity.project && !projectOptions.some((project) => project.name === opportunity.project) && <option value={opportunity.project}>Legacy: {opportunity.project}</option>}
+                {projectOptions.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}
+              </select>
+              <button type="button" aria-label={`Delete idea ${index + 1}`} onClick={() => onChange(value.filter((entry) => entry.id !== opportunity.id))}><Trash2 /></button>
+            </header>
+            <div className="prospect-opportunity-meta-row">
+              <select aria-label="Team function" value={opportunity.teamFunction} onChange={(event) => updateOpportunity(opportunity.id, { teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Team function</option>{Object.entries(prospectTeamFunctionLabels).map(([functionValue, label]) => <option value={functionValue} key={functionValue}>{label}</option>)}</select>
+              <select aria-label="Initiated by" value={opportunity.initiated} onChange={(event) => updateOpportunity(opportunity.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Initiated by Client</option><option value="osai">Initiated by OSai</option></select>
+              <select aria-label="Idea tone" value={opportunity.tone} onChange={(event) => updateOpportunity(opportunity.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>Idea tone · 👍 +1</option><option value={0}>Idea tone · Neutral</option><option value={-1}>Idea tone · 👎 −1</option></select>
+              <button className="prospect-ip-link" type="button" disabled={!onOpenIpAssignments} title={onOpenIpAssignments ? "Open IP assignment planning" : "Save this contact before opening IP assignments"} onClick={() => onOpenIpAssignments?.(opportunity)}>IP Assignments</button>
             </div>
-            <div className="prospect-opportunity-fields prospect-opportunity-project-row">
-              <label>Date<input type="date" value={opportunity.projectDate} onChange={(event) => updateOpportunity(opportunity.id, { projectDate: event.target.value })} /></label>
-              <label>Project<select value={opportunity.project} onChange={(event) => { const project = event.target.value; updateOpportunity(opportunity.id, { project, projectDate: project ? opportunity.projectDate || new Date().toISOString().slice(0, 10) : "" }); }}><option value="">No project assigned</option>{opportunity.project && !projectOptions.some((project) => project.name === opportunity.project) && <option value={opportunity.project}>Legacy: {opportunity.project}</option>}{projectOptions.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}</select></label>
-              <label>Project tone<select value={opportunity.projectTone} onChange={(event) => updateOpportunity(opportunity.id, { projectTone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+            <div className="prospect-opportunity-investment-row" title="Internal planning indicators only; not an investment offer or transaction.">
+              <select aria-label="Investment access" value={opportunity.investmentVisibility} onChange={(event) => updateOpportunity(opportunity.id, { investmentVisibility: event.target.value as "private" | "open" })}><option value="private">Private</option><option value="open">Open to investors</option></select>
+              <input aria-label="Investors watching" type="number" min="0" step="1" placeholder="Watching" value={opportunity.investorWatching || ""} onChange={(event) => updateOpportunity(opportunity.id, { investorWatching: Math.max(0, Number(event.target.value) || 0) })} />
+              <input aria-label="Investors committed" type="number" min="0" step="1" placeholder="Committed" value={opportunity.investorCommitted || ""} onChange={(event) => updateOpportunity(opportunity.id, { investorCommitted: Math.max(0, Number(event.target.value) || 0) })} />
+              <input aria-label="Total dollars committed" type="number" min="0" step="1" placeholder="Total $" value={opportunity.investmentCommittedDollars || ""} onChange={(event) => updateOpportunity(opportunity.id, { investmentCommittedDollars: Math.max(0, Number(event.target.value) || 0) })} />
+              <input aria-label="Total percent committed" type="number" min="0" max="100" step="0.01" placeholder="Total %" value={opportunity.investmentCommittedPercent || ""} onChange={(event) => updateOpportunity(opportunity.id, { investmentCommittedPercent: Math.min(100, Math.max(0, Number(event.target.value) || 0)) })} />
+              <select aria-label="Project tone" value={opportunity.projectTone} onChange={(event) => updateOpportunity(opportunity.id, { projectTone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>Project tone · 👍 +1</option><option value={0}>Project tone · Neutral</option><option value={-1}>Project tone · 👎 −1</option></select>
+            </div>
+            <div className="prospect-opportunity-dates-row">
+              <div><span>Idea</span><input aria-label="Idea date" type="date" value={opportunity.ideaDate} onChange={(event) => updateOpportunity(opportunity.id, { ideaDate: event.target.value })} /></div>
+              <div><span>Project</span><input aria-label="Project date" type="date" value={opportunity.projectDate} onChange={(event) => updateOpportunity(opportunity.id, { projectDate: event.target.value })} /></div>
+              <div><span>Completed</span><input aria-label="Completed date" type="date" value={opportunity.completedDate} onChange={(event) => updateOpportunity(opportunity.id, { completedDate: event.target.value })} /></div>
+            </div>
+            <div className="prospect-opportunity-idea-copy">
+              <input aria-label="Idea" maxLength={500} placeholder="Idea" value={opportunity.idea} onChange={(event) => updateOpportunity(opportunity.id, { idea: event.target.value })} />
+              <textarea aria-label="Idea description" maxLength={4000} rows={3} placeholder="Description" value={opportunity.ideaDescription} onChange={(event) => updateOpportunity(opportunity.id, { ideaDescription: event.target.value })} />
             </div>
             <div className="prospect-opportunity-engagements">
-              <h3>Engagements</h3>
               {opportunity.engagements.map((engagement, engagementIndex) => (
                 <div className="prospect-opportunity-engagement" key={engagement.id}>
-                  <label>Date<input type="date" value={engagement.date} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, date: event.target.value } : entry) })} /></label>
-                  <label>Engagement<input maxLength={500} placeholder={`Describe engagement ${engagementIndex + 1}`} value={engagement.label} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, label: event.target.value } : entry) })} /></label>
-                  <label>Initiated<select value={engagement.initiated || "osai"} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, initiated: event.target.value as "client" | "osai" } : entry) })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
-                  <label>Tone<select value={engagement.tone} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, tone: Number(event.target.value) as -1 | 0 | 1 } : entry) })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
+                  <input aria-label={`Engagement ${engagementIndex + 1} date`} type="date" value={engagement.date} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, date: event.target.value } : entry) })} />
+                  <input aria-label={`Engagement ${engagementIndex + 1}`} maxLength={500} placeholder={`Engagement ${String(engagementIndex + 1).padStart(2, "0")}`} value={engagement.label} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, label: event.target.value } : entry) })} />
+                  <select aria-label={`Engagement ${engagementIndex + 1} initiated by`} value={engagement.initiated || "osai"} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, initiated: event.target.value as "client" | "osai" } : entry) })}><option value="client">Client initiated</option><option value="osai">OSai initiated</option></select>
+                  <select aria-label={`Engagement ${engagementIndex + 1} tone`} value={engagement.tone} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, tone: Number(event.target.value) as -1 | 0 | 1 } : entry) })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select>
                   <button type="button" aria-label={`Delete engagement ${engagementIndex + 1}`} onClick={() => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.filter((entry) => entry.id !== engagement.id) })}><Trash2 /></button>
                 </div>
               ))}
@@ -3274,7 +3297,7 @@ const cleanProspectForm = (form: ProspectFormData) => ({
   engagementEntries: form.engagementEntries.filter((entry) => entry.label.trim()),
   ideaEntries: form.ideaEntries.filter((entry) => entry.label.trim()),
   projectEntries: form.projectEntries.filter((entry) => entry.label.trim()),
-  opportunityEntries: form.opportunityEntries.map((opportunity) => ({ ...opportunity, idea: opportunity.idea.trim(), project: opportunity.project.trim(), engagements: opportunity.engagements.filter((entry) => entry.label.trim()) })).filter((opportunity) => opportunity.idea || opportunity.project || opportunity.engagements.length),
+  opportunityEntries: form.opportunityEntries.map((opportunity) => ({ ...opportunity, idea: opportunity.idea.trim(), ideaDescription: opportunity.ideaDescription.trim(), project: opportunity.project.trim(), engagements: opportunity.engagements.filter((entry) => entry.label.trim()) })).filter((opportunity) => opportunity.idea || opportunity.project || opportunity.engagements.length),
 });
 
 type ProspectView = "directory" | "pipeline" | "team" | "network" | "tasks" | "calendar";
@@ -3565,7 +3588,10 @@ const taskStatusLabels: Record<ProspectTaskStatus, string> = { not_started: "Not
 const taskPriorityLabels: Record<ProspectTaskPriority, string> = { high: "High", medium: "Medium", low: "Low" };
 const taskStageLabels: Record<ProspectTaskStage, string> = { discovery: "Discovery", qualification: "Qualification", solution: "Solution", proposal: "Proposal", negotiation: "Negotiation", closed: "Closed" };
 
-function ProspectTasks({ searchQuery }: { searchQuery: string }) {
+type ProspectTaskDisplayRow = ProspectTask & { source: "task" | "engagement"; prospectId?: string };
+const prospectStageForTask = (status: AdminProspect["status"]): ProspectTaskStage => status === "qualification" || status === "qualified" ? "qualification" : status === "solution" ? "solution" : status === "proposal" ? "proposal" : status === "negotiation" ? "negotiation" : ["won", "lost", "closed"].includes(status) ? "closed" : "discovery";
+
+function ProspectTasks({ searchQuery, prospects, onOpen }: { searchQuery: string; prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [tasks, setTasks] = useState<ProspectTask[]>([]);
   const [owners, setOwners] = useState<ProspectTaskOwner[]>([]);
   const [projects, setProjects] = useState<ProspectTaskProject[]>([]);
@@ -3582,9 +3608,11 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load tasks."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const engagementRows = useMemo<ProspectTaskDisplayRow[]>(() => prospects.flatMap((prospect) => prospect.opportunity_entries.flatMap((opportunity) => opportunity.engagements.map((engagement) => ({ id: `engagement:${prospect.id}:${opportunity.id}:${engagement.id}`, due_date: engagement.date || null, owner_auth_user_id: null, owner_name: prospect.display_name, task_name: engagement.label, description: `Engagement · ${opportunity.project || opportunity.idea || prospect.display_name}`, status: "completed" as const, priority: "low" as const, stage: prospectStageForTask(prospect.status), project_id: null, project_name: opportunity.project, created_at: engagement.date || prospect.created_at, updated_at: engagement.date || prospect.updated_at, source: "engagement" as const, prospectId: prospect.id })))), [prospects]);
+  const taskRows = useMemo<ProspectTaskDisplayRow[]>(() => tasks.map((task) => ({ ...task, source: "task" as const })), [tasks]);
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visible = tasks.filter((task) => !normalizedQuery || [task.owner_name, task.task_name, task.description, task.status, task.priority, task.stage, task.project_name].join(" ").toLowerCase().includes(normalizedQuery));
-  const sortValue = (task: ProspectTask, key: ProspectTaskSortKey) => {
+  const visible = [...taskRows, ...engagementRows].filter((task) => !normalizedQuery || [task.owner_name, task.task_name, task.description, task.status, task.priority, task.stage, task.project_name, task.source].join(" ").toLowerCase().includes(normalizedQuery));
+  const sortValue = (task: ProspectTaskDisplayRow, key: ProspectTaskSortKey) => {
     if (key === "due") {
       const dateValue = prospectTaskDateValue(task.due_date);
       return dateValue ? Date.parse(`${dateValue}T12:00:00`) : Number.MAX_SAFE_INTEGER;
@@ -3599,13 +3627,14 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
   }).map(({ task }) => task), [visible, sort]);
+  const visibleTasks = visible.filter((task) => task.source === "task");
   const summary = useMemo(() => ({
-    total: visible.length,
-    notStarted: visible.filter((task) => task.status === "not_started").length,
-    inProgress: visible.filter((task) => task.status === "in_progress").length,
-    onHold: visible.filter((task) => task.status === "on_hold").length,
-    completed: visible.filter((task) => task.status === "completed").length,
-  }), [visible]);
+    total: visibleTasks.length,
+    notStarted: visibleTasks.filter((task) => task.status === "not_started").length,
+    inProgress: visibleTasks.filter((task) => task.status === "in_progress").length,
+    onHold: visibleTasks.filter((task) => task.status === "on_hold").length,
+    completed: visibleTasks.filter((task) => task.status === "completed").length,
+  }), [visibleTasks]);
   const changeSort = (key: ProspectTaskSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
   const openNew = () => { setEditingId(null); setForm(emptyProspectTaskForm()); setShowForm(true); setMessage(""); };
   const openEdit = (task: ProspectTask) => { setEditingId(task.id); setForm({ dueDate: prospectTaskDateValue(task.due_date), ownerAuthUserId: task.owner_auth_user_id || "", taskName: task.task_name, description: task.description, status: task.status, priority: task.priority, stage: task.stage, projectId: task.project_id || "" }); setShowForm(true); setMessage(""); };
@@ -3643,9 +3672,9 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
       </div>
       <div className="prospect-task-list" role="region" aria-label="Sortable task list" tabIndex={0}>
         <table><thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)}>{label}<span aria-hidden="true">{sort.key === key ? sort.direction === "asc" ? "↑" : "↓" : ""}</span></button></th>)}</tr></thead>
-          <tbody>{sorted.map((task) => <tr key={task.id} onClick={() => openEdit(task)}>
+          <tbody>{sorted.map((task) => <tr key={task.id} onClick={() => task.source === "engagement" && task.prospectId ? onOpen(task.prospectId) : openEdit(task)}>
             <td>{prospectTaskDateValue(task.due_date) ? <time dateTime={prospectTaskDateValue(task.due_date)}>{formatProspectTaskDate(task.due_date)}</time> : "—"}</td>
-            <td>{task.owner_name || "Unassigned"}</td><td><button type="button" title={task.description || task.task_name} onClick={(event) => { event.stopPropagation(); openEdit(task); }}>{task.task_name}</button></td>
+            <td>{task.owner_name || "Unassigned"}</td><td><button type="button" title={task.description || task.task_name} onClick={(event) => { event.stopPropagation(); if (task.source === "engagement" && task.prospectId) onOpen(task.prospectId); else openEdit(task); }}>{task.source === "engagement" ? `Engagement · ${task.task_name}` : task.task_name}</button></td>
             <td>{taskStatusLabels[task.status]}</td><td><span className={`task-priority task-priority-${task.priority}`}>{taskPriorityLabels[task.priority]}</span></td><td>{taskStageLabels[task.stage]}</td><td>{task.project_name || "—"}</td>
           </tr>)}</tbody></table>
         {!sorted.length && !message && <p className="project-directory-empty">No tasks found.</p>}
@@ -4024,16 +4053,17 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       </>}
       {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
       {activeView === "network" && <ProspectNetworkPage prospects={visibleProspects} onOpen={onOpen} />}
-      {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} />}
+      {activeView === "tasks" && <ProspectTasks searchQuery={searchQuery} prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "calendar" && <ProspectCalendar prospects={visibleProspects} onOpen={onOpen} searchQuery={searchQuery} />}
     </>
   );
 }
 
-function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: string; onBack: () => void; onView: (view: ProspectView) => void }) {
+function AdminProspectDetailPage({ prospectId, onBack, onView, onOpenTeam }: { prospectId: string; onBack: () => void; onView: (view: ProspectView) => void; onOpenTeam: (teamId: string, source?: string) => void }) {
   const [prospect, setProspect] = useState<AdminProspect | null>(null);
   const [toolDictionary, setToolDictionary] = useState<AdminTool[]>([]);
   const [projectOptions, setProjectOptions] = useState<AdminProjectOption[]>([]);
+  const [ventureTeams, setVentureTeams] = useState<VentureTeam[]>([]);
   const [form, setForm] = useState<ProspectFormData>(emptyProspectForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -4059,6 +4089,7 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
     }).catch((error) => active && setMessage(error instanceof Error ? error.message : "Could not load the prospect."));
     return () => { active = false; };
   }, [prospectId]);
+  useEffect(() => { adminRequest("/api/teams").then((data: TeamData) => setVentureTeams(data.teams || [])).catch(() => setVentureTeams([])); }, []);
   const flashSaved = (target: HTMLElement | null) => {
     if (!target) return;
     const previous = saveFlashTimeouts.current.get(target);
@@ -4124,6 +4155,14 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
     const averageTone = tones.length ? tones.reduce<number>((total, tone) => total + tone, 0) / tones.length : 0;
     return { engagements, ideas, projects, averageTone };
   }, [form.opportunityEntries]);
+  const openIpAssignments = (opportunity: ProspectOpportunityEntry) => {
+    const project = projectOptions.find((option) => option.name === opportunity.project);
+    const team = project
+      ? ventureTeams.find((entry) => entry.project_id === project.id)
+      : ventureTeams.find((entry) => entry.prospect_id === prospectId && entry.opportunity_id === opportunity.id);
+    const source = project ? `project:${project.id}` : `idea:${prospectId}:${opportunity.id}`;
+    onOpenTeam(team?.id || "new", team ? undefined : source);
+  };
   return (
     <>
       <PageHead title={prospect?.display_name || "Contact"} bar={(
@@ -4203,7 +4242,7 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
               <label className="prospect-notes">Additional notes<textarea maxLength={4000} rows={5} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             </div>
           </fieldset>
-          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} projects={projectOptions} />
+          <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} projects={projectOptions} onOpenIpAssignments={openIpAssignments} />
           <div className="prospect-detail-actions">
             {prospect.website_url && <a href={prospect.website_url} target="_blank" rel="noreferrer">Visit website <ArrowRight /></a>}
             <div className="prospect-delete-actions">
@@ -6448,7 +6487,7 @@ function MemberHub() {
     ...(role === "admin" ? {
       "admin-profile": <ProfilePage identity={identity} role={role} onSaved={setIdentity} />,
       "admin-prospects": <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
-      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => openProspectView("directory")} onView={openProspectView} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
+      "admin-prospect-detail": prospectId ? <AdminProspectDetailPage prospectId={prospectId} onBack={() => openProspectView("directory")} onView={openProspectView} onOpenTeam={openTeam} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
       "admin-team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin onBack={backToTeams} onSaved={openTeam} /> : <AdminProspectsPage onOpen={openProspect} onOpenTeam={openTeam} />,
       "admin-clients": <AdminUsersPage currentAuthUserId={identity.id} roleFilter="client" />,
       "admin-tools": <AdminToolsPage />,
