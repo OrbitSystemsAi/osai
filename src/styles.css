@@ -871,7 +871,6 @@ body.modal-open { overflow:hidden; }
 
 /* Contact details use the same page rhythm as the Directory views while remaining editable. */
 .prospect-detail-toolbar{justify-content:flex-start}
-.prospect-detail-back-row>button{text-transform:uppercase}
 .prospect-detail-body{padding-top:10px}
 .prospect-detail-budget{font-size:clamp(14px,1.5vw,20px)!important;line-height:1.15!important;overflow-wrap:anywhere}
 .prospect-detail-form{gap:32px;padding:0 0 40px;border-top:0;background:#fff}
