@@ -878,8 +878,11 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-form fieldset:first-child{padding-top:0;border-top:0}
 .prospect-detail-form legend{font-size:18px}
 .prospect-detail-form input,.prospect-detail-form textarea,.prospect-detail-form select{background:#fff}
-.prospect-detail-form input,.prospect-detail-form textarea,.prospect-detail-form select{padding:9px 0;border:0;border-bottom:1px solid #c7d3d9;background:transparent}
-.prospect-detail-form input:focus,.prospect-detail-form textarea:focus,.prospect-detail-form select:focus{outline:0;border-bottom-color:#ff7a00;box-shadow:0 1px 0 #ff7a00}
+.prospect-detail-form input,.prospect-detail-form textarea,.prospect-detail-form select{padding:9px 8px;border:0;background:transparent;transition:background-color .16s ease,box-shadow .16s ease}
+.prospect-detail-form input:hover,.prospect-detail-form textarea:hover,.prospect-detail-form select:hover{background:#f1f4f5}
+.prospect-detail-form input:focus,.prospect-detail-form textarea:focus,.prospect-detail-form select:focus{outline:0;background:#f1f4f5;box-shadow:inset 0 0 0 1px #ff7a00}
+.prospect-detail-form input.prospect-field-saved,.prospect-detail-form textarea.prospect-field-saved,.prospect-detail-form select.prospect-field-saved{background:#dff3e5;box-shadow:inset 0 0 0 1px #79b98a}
+.prospect-detail-form .prospect-label-text{display:inline-flex;align-items:baseline;gap:2px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit}.prospect-detail-form .prospect-required-marker{color:#c83b2e;font-size:12px;font-weight:800}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}
 .prospect-opportunity-idea-row{grid-template-columns:140px minmax(280px,2fr) 140px 120px 180px}

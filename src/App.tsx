@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
@@ -4039,6 +4039,12 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState("Loading prospect…");
+  const latestForm = useRef(form);
+  const savingRef = useRef(false);
+  const queuedSaveTarget = useRef<HTMLElement | null>(null);
+  const lastSavedPayload = useRef("");
+  const saveFlashTimeouts = useRef(new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>());
+  useEffect(() => { latestForm.current = form; }, [form]);
   useEffect(() => {
     let active = true;
     Promise.all([adminRequest(`/api/admin/prospects/${prospectId}`), adminRequest("/api/admin/tools"), adminRequest("/api/admin/projects")]).then(([{ prospect: result }, toolsData, projectsData]) => {
@@ -4046,24 +4052,51 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
       setProspect(result);
       setToolDictionary(toolsData.tools);
       setProjectOptions(projectsData.projects.map((project: AdminProject) => ({ id: project.id, name: project.name })));
-      setForm(prospectFormFromApi(result));
+      const nextForm = prospectFormFromApi(result);
+      setForm(nextForm);
+      lastSavedPayload.current = JSON.stringify(cleanProspectForm(nextForm));
       setMessage("");
     }).catch((error) => active && setMessage(error instanceof Error ? error.message : "Could not load the prospect."));
     return () => { active = false; };
   }, [prospectId]);
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const flashSaved = (target: HTMLElement | null) => {
+    if (!target) return;
+    const previous = saveFlashTimeouts.current.get(target);
+    if (previous) clearTimeout(previous);
+    target.classList.add("prospect-field-saved");
+    const timeout = setTimeout(() => {
+      target.classList.remove("prospect-field-saved");
+      saveFlashTimeouts.current.delete(target);
+    }, 1000);
+    saveFlashTimeouts.current.set(target, timeout);
+  };
+  const saveProspect = async (target: HTMLElement | null = null) => {
+    if (savingRef.current) {
+      queuedSaveTarget.current = target;
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     setMessage("");
+    const payload = JSON.stringify(cleanProspectForm(latestForm.current));
+    if (payload === lastSavedPayload.current) {
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
     try {
-      const data = await adminRequest(`/api/admin/prospects/${prospectId}`, { method: "PATCH", body: JSON.stringify(cleanProspectForm(form)) });
+      const data = await adminRequest(`/api/admin/prospects/${prospectId}`, { method: "PATCH", body: payload });
       setProspect(data.prospect);
-      setForm(prospectFormFromApi(data.prospect));
-      setMessage("Prospect saved.");
+      lastSavedPayload.current = payload;
+      flashSaved(target);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the prospect.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
+      const nextTarget = queuedSaveTarget.current;
+      queuedSaveTarget.current = null;
+      if (nextTarget) void saveProspect(nextTarget);
     }
   };
   const deleteProspect = async () => {
@@ -4118,11 +4151,26 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
         </div>}
         {message && <p className="profile-message" role="status">{message}</p>}
         {prospect && (
-          <form className="prospect-detail-form" onSubmit={submit}>
+          <form
+            className="prospect-detail-form"
+            aria-busy={saving}
+            onSubmit={(event) => { event.preventDefault(); void saveProspect(); }}
+            onBlurCapture={(event) => {
+              const target = event.target;
+              if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) void saveProspect(target);
+            }}
+            onKeyDown={(event) => {
+              const target = event.target;
+              if (event.key === "Enter" && !event.shiftKey && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) {
+                event.preventDefault();
+                target.blur();
+              }
+            }}
+          >
           <fieldset>
             <legend>Contact</legend>
             <div className="prospect-form-grid">
-              <label>Full name <span>Required</span><input required maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
+              <label><span className="prospect-label-text">Full name <b className="prospect-required-marker" aria-hidden="true">*</b></span><input required aria-required="true" maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
               <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
@@ -4157,7 +4205,6 @@ function AdminProspectDetailPage({ prospectId, onBack, onView }: { prospectId: s
           </fieldset>
           <ProspectOpportunityEditor value={form.opportunityEntries} onChange={(opportunityEntries) => setForm({ ...form, opportunityEntries })} projects={projectOptions} />
           <div className="prospect-detail-actions">
-            <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Prospect"}</button>
             {prospect.website_url && <a href={prospect.website_url} target="_blank" rel="noreferrer">Visit website <ArrowRight /></a>}
             <div className="prospect-delete-actions">
               {confirmDelete ? (
