@@ -870,12 +870,7 @@ body.modal-open { overflow:hidden; }
 
 /* Contact details use the same page rhythm as the Directory views while remaining editable. */
 .prospect-detail-toolbar{justify-content:flex-start}
-.prospect-detail-overview{padding-top:10px}
-.prospect-detail-back-row{display:flex;min-height:36px;margin:-28px 0 8px}
-.prospect-detail-back-row>button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid #ff7a00;border-radius:10px;background:#fff;color:#ff7a00;font:700 11px/1 Manrope,sans-serif;cursor:pointer;text-transform:uppercase}
-.prospect-detail-back-row>button:hover,.prospect-detail-back-row>button:focus-visible{background:#fff7f0;outline:0}
-.prospect-detail-back-row svg{width:14px;height:14px}
-.prospect-detail-overview .prospect-summary-grid{position:static;width:auto;margin-bottom:24px}
+.prospect-detail-back-row>button{text-transform:uppercase}
 .prospect-detail-budget{font-size:clamp(14px,1.5vw,20px)!important;line-height:1.15!important;overflow-wrap:anywhere}
 .prospect-detail-form{gap:32px;padding:0 0 40px;border-top:0;background:#fff}
 .prospect-detail-form fieldset{padding:28px 0 0;border-top:1px solid #d9e1e5}
@@ -884,5 +879,4 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-form input,.prospect-detail-form textarea,.prospect-detail-form select{background:#fff}
 .prospect-detail-form .prospect-opportunity-card{background:#fff}
 .prospect-detail-actions{padding-top:24px;border-top:1px solid #d9e1e5}
-@media(max-width:780px){.prospect-detail-overview .prospect-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prospect-detail-overview .prospect-summary-grid article:last-child{grid-column:1/-1}.prospect-detail-toolbar{overflow-x:auto}}
-@media(max-width:520px){.prospect-detail-overview .prospect-summary-grid{grid-template-columns:1fr}.prospect-detail-overview .prospect-summary-grid article:last-child{grid-column:auto}}
+@media(max-width:780px){.prospect-detail-toolbar{overflow-x:auto}}
