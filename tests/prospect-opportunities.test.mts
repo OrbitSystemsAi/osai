@@ -4,8 +4,8 @@ import test from 'node:test'
 import { legacyScoreEntries, opportunityToneAverage, opportunityWeight, parseProspectOpportunities, pipelineOpportunityLabel } from '../src/lib/prospect-opportunities.ts'
 
 const sample = [{
-  id: 'idea-1', idea: 'Automate intake', initiated: 'client', tone: 1,
-  project: 'Intake Agent', projectTone: 0,
+  id: 'idea-1', ideaDate: '2026-12-01', idea: 'Automate intake', initiated: 'client', tone: 1, teamFunction: 'venture_partner',
+  projectDate: '2026-12-10', project: 'Intake Agent', projectTone: 0,
   engagements: [
     { id: 'engagement-1', label: 'Discovery call', date: '2026-12-11', initiated: 'client', tone: 1 },
     { id: 'engagement-2', label: 'Follow-up email', date: '2026-12-12', initiated: 'osai', tone: 0 },
@@ -16,6 +16,9 @@ test('parses dated engagements nested under an idea and project', () => {
   const parsed = parseProspectOpportunities(sample)
   assert.ok(parsed)
   assert.equal(parsed[0].engagements[0].date, '2026-12-11')
+  assert.equal(parsed[0].ideaDate, '2026-12-01')
+  assert.equal(parsed[0].projectDate, '2026-12-10')
+  assert.equal(parsed[0].teamFunction, 'venture_partner')
   assert.equal(parsed[0].project, 'Intake Agent')
 })
 
@@ -46,4 +49,25 @@ test('rejects malformed engagement dates', () => {
   const malformed = structuredClone(sample)
   malformed[0].engagements[0].date = '12/11/2026'
   assert.equal(parseProspectOpportunities(malformed), null)
+})
+
+test('rejects malformed idea and project dates', () => {
+  const malformedIdea = structuredClone(sample)
+  malformedIdea[0].ideaDate = '12/01/2026'
+  assert.equal(parseProspectOpportunities(malformedIdea), null)
+  const malformedProject = structuredClone(sample)
+  malformedProject[0].projectDate = 'December 10'
+  assert.equal(parseProspectOpportunities(malformedProject), null)
+})
+
+test('keeps legacy opportunities valid with empty relationship metadata', () => {
+  const legacy = structuredClone(sample)
+  delete legacy[0].ideaDate
+  delete legacy[0].projectDate
+  delete legacy[0].teamFunction
+  const parsed = parseProspectOpportunities(legacy)
+  assert.ok(parsed)
+  assert.equal(parsed[0].ideaDate, '')
+  assert.equal(parsed[0].projectDate, '')
+  assert.equal(parsed[0].teamFunction, '')
 })

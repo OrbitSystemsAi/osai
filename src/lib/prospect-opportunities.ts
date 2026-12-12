@@ -1,12 +1,16 @@
 import type { ProspectScoreEntry } from './prospect-score-entries'
+import type { ProspectTeamFunction } from './prospect-team'
 
 export type ProspectEngagementEntry = ProspectScoreEntry & { date: string }
 
 export type ProspectOpportunityEntry = {
   id: string
+  ideaDate: string
   idea: string
   initiated: 'client' | 'osai'
   tone: -1 | 0 | 1
+  teamFunction: ProspectTeamFunction
+  projectDate: string
   project: string
   projectTone: -1 | 0 | 1
   engagements: ProspectEngagementEntry[]
@@ -14,6 +18,7 @@ export type ProspectOpportunityEntry = {
 
 const tones = new Set([-1, 0, 1])
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
+const teamFunctions = new Set<ProspectTeamFunction>(['', 'internal_team', 'sales_affiliate', 'venture_partner', 'advisor', 'delivery_partner', 'other'])
 
 export function parseProspectOpportunities(value: unknown): ProspectOpportunityEntry[] | null {
   if (!Array.isArray(value) || value.length > 200) return null
@@ -22,12 +27,15 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
     if (!item || typeof item !== 'object') return null
     const record = item as Record<string, unknown>
     const id = typeof record.id === 'string' ? record.id.trim() : ''
+    const ideaDate = typeof record.ideaDate === 'string' ? record.ideaDate.trim() : ''
     const idea = typeof record.idea === 'string' ? record.idea.trim() : ''
     const initiated = record.initiated === 'client' ? 'client' : record.initiated === 'osai' || record.initiated === undefined ? 'osai' : null
     const tone = Number(record.tone)
     const project = typeof record.project === 'string' ? record.project.trim() : ''
+    const projectDate = typeof record.projectDate === 'string' ? record.projectDate.trim() : ''
     const projectTone = Number(record.projectTone ?? 0)
-    if (!id || id.length > 100 || idea.length > 500 || project.length > 500 || initiated === null || !tones.has(tone) || !tones.has(projectTone)) return null
+    const teamFunction = record.teamFunction === undefined || record.teamFunction === null ? '' : typeof record.teamFunction === 'string' && teamFunctions.has(record.teamFunction as ProspectTeamFunction) ? record.teamFunction as ProspectTeamFunction : null
+    if (!id || id.length > 100 || idea.length > 500 || project.length > 500 || initiated === null || teamFunction === null || !tones.has(tone) || !tones.has(projectTone) || (ideaDate && !datePattern.test(ideaDate)) || (projectDate && !datePattern.test(projectDate))) return null
     if (!Array.isArray(record.engagements) || record.engagements.length > 200) return null
     const engagements: ProspectEngagementEntry[] = []
     for (const engagementItem of record.engagements) {
@@ -41,7 +49,7 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
       if (!engagementId || engagementId.length > 100 || !label || label.length > 500 || !tones.has(engagementTone) || engagementInitiated === null || (date && !datePattern.test(date))) return null
       engagements.push({ id: engagementId, label, tone: engagementTone as -1 | 0 | 1, initiated: engagementInitiated, date })
     }
-    if (idea || project || engagements.length) opportunities.push({ id, idea, initiated, tone: tone as -1 | 0 | 1, project, projectTone: projectTone as -1 | 0 | 1, engagements })
+    if (idea || project || engagements.length) opportunities.push({ id, ideaDate, idea, initiated, tone: tone as -1 | 0 | 1, teamFunction, projectDate, project, projectTone: projectTone as -1 | 0 | 1, engagements })
   }
   return opportunities
 }

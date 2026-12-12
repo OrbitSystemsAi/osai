@@ -3128,7 +3128,12 @@ const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   engagementEntries: (prospect.engagement_entries || []).map((entry) => ({ ...entry, initiated: entry.initiated || "osai" })),
   ideaEntries: (prospect.idea_entries || []).map((entry) => ({ ...entry, initiated: entry.initiated || "osai" })),
   projectEntries: prospect.project_entries || [],
-  opportunityEntries: prospect.opportunity_entries || [],
+  opportunityEntries: (prospect.opportunity_entries || []).map((entry) => ({
+    ...entry,
+    ideaDate: entry.ideaDate || "",
+    projectDate: entry.projectDate || "",
+    teamFunction: entry.teamFunction || prospect.team_function || "",
+  })),
   problemStatement: prospect.problem_statement,
   desiredOutcomes: prospect.desired_outcomes, proposedSolution: prospect.proposed_solution, ideas: prospect.ideas,
   decisionProcess: prospect.decision_process, budgetRange: prospect.budget_range, targetTimeline: prospect.target_timeline,
@@ -3218,30 +3223,35 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
 
 function ProspectOpportunityEditor({ value, onChange, projects }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void; projects: AdminProjectOption[] }) {
   const updateOpportunity = (id: string, next: Partial<ProspectOpportunityEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
-  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), idea: "", initiated: "osai", tone: 0, project: "", projectTone: 0, engagements: [] }]);
+  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), ideaDate: new Date().toISOString().slice(0, 10), idea: "", initiated: "osai", tone: 0, teamFunction: "", projectDate: "", project: "", projectTone: 0, engagements: [] }]);
   const addEngagement = (opportunity: ProspectOpportunityEntry) => updateOpportunity(opportunity.id, { engagements: [...opportunity.engagements, { id: crypto.randomUUID(), label: "", date: new Date().toISOString().slice(0, 10), initiated: "osai", tone: 0 }] });
   const projectOptions = useMemo(() => [...projects].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" })), [projects]);
   return (
     <fieldset className="prospect-opportunity-editor">
       <legend>Ideas &amp; Projects</legend>
-      <p className="prospect-fieldset-help">Keep each idea separate. Assign its project when approved, and record dated engagements inside the idea.</p>
+      <p className="prospect-fieldset-help">Keep each idea separate, record this contact’s function for that business, assign its project when approved, and keep every date with its related activity.</p>
       <div className="prospect-opportunity-cards">
         {value.map((opportunity, index) => (
           <section className="prospect-opportunity-card" key={opportunity.id}>
             <header><strong>Idea {index + 1}</strong><button type="button" aria-label={`Delete idea ${index + 1}`} onClick={() => onChange(value.filter((entry) => entry.id !== opportunity.id))}><Trash2 /></button></header>
-            <div className="prospect-opportunity-fields">
+            <div className="prospect-opportunity-fields prospect-opportunity-idea-row">
+              <label>Date<input type="date" value={opportunity.ideaDate} onChange={(event) => updateOpportunity(opportunity.id, { ideaDate: event.target.value })} /></label>
               <label>Idea<input maxLength={500} placeholder="Describe the opportunity" value={opportunity.idea} onChange={(event) => updateOpportunity(opportunity.id, { idea: event.target.value })} /></label>
               <label>Initiated<select value={opportunity.initiated} onChange={(event) => updateOpportunity(opportunity.id, { initiated: event.target.value as "client" | "osai" })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
               <label>Tone<select value={opportunity.tone} onChange={(event) => updateOpportunity(opportunity.id, { tone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
-              <label>Project<select value={opportunity.project} onChange={(event) => updateOpportunity(opportunity.id, { project: event.target.value })}><option value="">No project assigned</option>{opportunity.project && !projectOptions.some((project) => project.name === opportunity.project) && <option value={opportunity.project}>Legacy: {opportunity.project}</option>}{projectOptions.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}</select></label>
+              <label>Team function<select value={opportunity.teamFunction} onChange={(event) => updateOpportunity(opportunity.id, { teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not assigned</option>{Object.entries(prospectTeamFunctionLabels).map(([functionValue, label]) => <option value={functionValue} key={functionValue}>{label}</option>)}</select></label>
+            </div>
+            <div className="prospect-opportunity-fields prospect-opportunity-project-row">
+              <label>Date<input type="date" value={opportunity.projectDate} onChange={(event) => updateOpportunity(opportunity.id, { projectDate: event.target.value })} /></label>
+              <label>Project<select value={opportunity.project} onChange={(event) => { const project = event.target.value; updateOpportunity(opportunity.id, { project, projectDate: project ? opportunity.projectDate || new Date().toISOString().slice(0, 10) : "" }); }}><option value="">No project assigned</option>{opportunity.project && !projectOptions.some((project) => project.name === opportunity.project) && <option value={opportunity.project}>Legacy: {opportunity.project}</option>}{projectOptions.map((project) => <option value={project.name} key={project.id}>{project.name}</option>)}</select></label>
               <label>Project tone<select value={opportunity.projectTone} onChange={(event) => updateOpportunity(opportunity.id, { projectTone: Number(event.target.value) as -1 | 0 | 1 })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
             </div>
             <div className="prospect-opportunity-engagements">
               <h3>Engagements</h3>
               {opportunity.engagements.map((engagement, engagementIndex) => (
                 <div className="prospect-opportunity-engagement" key={engagement.id}>
-                  <label>Engagement<input maxLength={500} placeholder={`Describe engagement ${engagementIndex + 1}`} value={engagement.label} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, label: event.target.value } : entry) })} /></label>
                   <label>Date<input type="date" value={engagement.date} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, date: event.target.value } : entry) })} /></label>
+                  <label>Engagement<input maxLength={500} placeholder={`Describe engagement ${engagementIndex + 1}`} value={engagement.label} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, label: event.target.value } : entry) })} /></label>
                   <label>Initiated<select value={engagement.initiated || "osai"} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, initiated: event.target.value as "client" | "osai" } : entry) })}><option value="client">Client</option><option value="osai">OSai</option></select></label>
                   <label>Tone<select value={engagement.tone} onChange={(event) => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.map((entry) => entry.id === engagement.id ? { ...entry, tone: Number(event.target.value) as -1 | 0 | 1 } : entry) })}><option value={1}>👍 +1</option><option value={0}>Neutral 0</option><option value={-1}>👎 −1</option></select></label>
                   <button type="button" aria-label={`Delete engagement ${engagementIndex + 1}`} onClick={() => updateOpportunity(opportunity.id, { engagements: opportunity.engagements.filter((entry) => entry.id !== engagement.id) })}><Trash2 /></button>
@@ -3259,6 +3269,7 @@ function ProspectOpportunityEditor({ value, onChange, projects }: { value: Prosp
 
 const cleanProspectForm = (form: ProspectFormData) => ({
   ...form,
+  teamFunction: form.opportunityEntries.find((opportunity) => opportunity.teamFunction)?.teamFunction || "",
   tools: form.tools.filter((tool) => tool.name.trim()),
   engagementEntries: form.engagementEntries.filter((entry) => entry.label.trim()),
   ideaEntries: form.ideaEntries.filter((entry) => entry.label.trim()),
@@ -3398,36 +3409,45 @@ function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?:
   </section>;
 }
 
-type NetworkSortKey = "function" | "name" | "organization" | "title" | "phone" | "email" | "industry" | "updated";
+type NetworkSortKey = "function" | "relationship" | "name" | "organization" | "title" | "phone" | "email" | "industry" | "updated";
+type NetworkRow = { id: string; prospect: AdminProspect; teamFunction: Exclude<ProspectTeamFunction, "">; relationship: string };
 
 function ProspectNetworkPage({ prospects, onOpen }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void }) {
   const [sort, setSort] = useState<{ key: NetworkSortKey; direction: "asc" | "desc" }>({ key: "name", direction: "asc" });
-  const networkProspects = useMemo(() => prospects.filter((prospect) => prospect.team_function && prospect.team_function !== "internal_team"), [prospects]);
-  const value = (prospect: AdminProspect, key: NetworkSortKey): string | number => {
-    if (key === "function") return prospectTeamFunctionLabels[prospect.team_function as Exclude<ProspectTeamFunction, "">] || "Other";
-    if (key === "name") return prospect.display_name;
-    if (key === "organization") return prospect.company_name;
-    if (key === "title") return prospect.contact_title;
-    if (key === "phone") return prospect.business_phone || prospect.phone;
-    if (key === "email") return prospect.business_email || prospect.email;
-    if (key === "industry") return prospect.industry;
-    return new Date(prospect.updated_at).getTime();
+  const networkRows = useMemo<NetworkRow[]>(() => prospects.flatMap((prospect) => {
+    const relationshipRows = prospect.opportunity_entries.flatMap((opportunity) => {
+      const teamFunction = opportunity.teamFunction || prospect.team_function;
+      return teamFunction && teamFunction !== "internal_team" ? [{ id: `${prospect.id}:${opportunity.id}`, prospect, teamFunction, relationship: opportunity.project || opportunity.idea || "—" } as NetworkRow] : [];
+    });
+    if (relationshipRows.length) return relationshipRows;
+    return prospect.team_function && prospect.team_function !== "internal_team" ? [{ id: prospect.id, prospect, teamFunction: prospect.team_function, relationship: "Legacy contact relationship" } as NetworkRow] : [];
+  }), [prospects]);
+  const value = (row: NetworkRow, key: NetworkSortKey): string | number => {
+    if (key === "function") return prospectTeamFunctionLabels[row.teamFunction] || "Other";
+    if (key === "relationship") return row.relationship;
+    if (key === "name") return row.prospect.display_name;
+    if (key === "organization") return row.prospect.company_name;
+    if (key === "title") return row.prospect.contact_title;
+    if (key === "phone") return row.prospect.business_phone || row.prospect.phone;
+    if (key === "email") return row.prospect.business_email || row.prospect.email;
+    if (key === "industry") return row.prospect.industry;
+    return new Date(row.prospect.updated_at).getTime();
   };
-  const sorted = useMemo(() => networkProspects.map((prospect, index) => ({ prospect, index })).sort((left, right) => {
-    const a = value(left.prospect, sort.key);
-    const b = value(right.prospect, sort.key);
+  const sorted = useMemo(() => networkRows.map((row, index) => ({ row, index })).sort((left, right) => {
+    const a = value(left.row, sort.key);
+    const b = value(right.row, sort.key);
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
-  }).map(({ prospect }) => prospect), [networkProspects, sort]);
+  }).map(({ row }) => row), [networkRows, sort]);
   const summary = useMemo(() => ({
-    total: networkProspects.length,
-    sales: networkProspects.filter((prospect) => prospect.team_function === "sales_affiliate").length,
-    venture: networkProspects.filter((prospect) => prospect.team_function === "venture_partner").length,
-    advisors: networkProspects.filter((prospect) => prospect.team_function === "advisor").length,
-    delivery: networkProspects.filter((prospect) => prospect.team_function === "delivery_partner").length,
-  }), [networkProspects]);
+    total: networkRows.length,
+    sales: networkRows.filter((row) => row.teamFunction === "sales_affiliate").length,
+    venture: networkRows.filter((row) => row.teamFunction === "venture_partner").length,
+    advisors: networkRows.filter((row) => row.teamFunction === "advisor").length,
+    delivery: networkRows.filter((row) => row.teamFunction === "delivery_partner").length,
+  }), [networkRows]);
   const columns = [
-    ["function", "Function"], ["name", "Contact"], ["organization", "Organization"], ["title", "Title / Role"],
+    ["function", "Function"], ["relationship", "Idea / Project"], ["name", "Contact"], ["organization", "Organization"], ["title", "Title / Role"],
     ["phone", "Phone"], ["email", "Email"], ["industry", "Industry"], ["updated", "Updated"],
   ] as const;
   const changeSort = (key: NetworkSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
@@ -3442,18 +3462,19 @@ function ProspectNetworkPage({ prospects, onOpen }: { prospects: AdminProspect[]
     <div className="prospect-team-list prospect-network-list" role="region" aria-label="Sortable network directory" tabIndex={0}>
       <table>
         <thead><tr>{columns.map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={`Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
-        <tbody>{sorted.map((prospect) => {
+        <tbody>{sorted.map((row) => {
+          const { prospect } = row;
           const phone = prospect.business_phone || prospect.phone;
           const email = prospect.business_email || prospect.email;
-          return <tr key={prospect.id} onClick={() => onOpen(prospect.id)}>
-            <td>{prospectTeamFunctionLabels[prospect.team_function as Exclude<ProspectTeamFunction, "">] || "Other"}</td>
+          return <tr key={row.id} onClick={() => onOpen(prospect.id)}>
+            <td>{prospectTeamFunctionLabels[row.teamFunction] || "Other"}</td><td>{row.relationship}</td>
             <td><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td>{prospect.company_name || "—"}</td><td>{prospect.contact_title || "—"}</td><td>{phone || "—"}</td><td>{email || "—"}</td><td>{prospect.industry || "—"}</td><td><time dateTime={prospect.updated_at}>{formatProspectDate(prospect.updated_at)}</time></td>
           </tr>;
         })}</tbody>
       </table>
     </div>
-    {!networkProspects.length && <p className="project-directory-empty">No Network contacts found.</p>}
+    {!networkRows.length && <p className="project-directory-empty">No Network contacts found.</p>}
   </section>;
 }
 
@@ -3964,7 +3985,6 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
               <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
-              <label>Team function<select value={form.teamFunction} onChange={(event) => setForm({ ...form, teamFunction: event.target.value as ProspectTeamFunction })}><option value="">Not on team</option>{Object.entries(prospectTeamFunctionLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
             </div>
           </fieldset>
           <fieldset>

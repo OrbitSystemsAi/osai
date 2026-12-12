@@ -104,9 +104,9 @@ The Team is the union of:
 
 ### Directory Network view
 
-The administrative Directory keeps relationship contacts separate from Idea and Project Teams. The **Network** view lists contacts whose `team_function` is Sales Affiliate, Venture Partner, Advisor, Delivery Partner, or Other. Internal Team contacts and project-specific Team membership remain outside this view.
+The administrative Directory keeps relationship contacts separate from Idea and Project Teams. The **Network** view lists Idea/Project relationships whose opportunity-level `teamFunction` is Sales Affiliate, Venture Partner, Advisor, Delivery Partner, or Other. A single contact may have a different function for each Idea or Project. The contact-level `team_function` remains only as a legacy compatibility summary while older records are migrated through normal editing. Internal Team relationships and project-specific Team membership remain outside this view.
 
-- Network rows use the existing prospect record and open the same contact detail page; no duplicate identity record is created.
+- Network rows use the existing prospect record plus the relevant Idea/Project relationship and open the same contact detail page; no duplicate identity record is created.
 - Administrators can search and sort Network contacts by function, contact, organization, title, phone, email, industry, and last update.
 - Summary tiles show the total Network and counts for Sales Affiliates, Venture Partners, Advisors, and Delivery Partners.
 - Creating a Network connection starts a prospect record with the relationship function set to Other until the administrator selects a more specific function.
