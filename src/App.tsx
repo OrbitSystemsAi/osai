@@ -3600,6 +3600,7 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
   return (
     <section className="prospect-tasks-page" aria-label="Prospect tasks">
       <div className="prospect-directory-actions prospect-task-actions"><button type="button" onClick={showForm ? () => setShowForm(false) : openNew}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Task"}</button></div>
+      <div className="prospect-directory-view-body">
       {showForm && <form className="prospect-task-form" onSubmit={submit}>
         <label>Due<input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></label>
         <label>Owner<select value={form.ownerAuthUserId} onChange={(event) => setForm({ ...form, ownerAuthUserId: event.target.value })}><option value="">Unassigned</option>{owners.map((owner) => <option value={owner.auth_user_id} key={owner.auth_user_id}>{owner.display_name || owner.email}</option>)}</select></label>
@@ -3627,6 +3628,7 @@ function ProspectTasks({ searchQuery }: { searchQuery: string }) {
             <td>{taskStatusLabels[task.status]}</td><td><span className={`task-priority task-priority-${task.priority}`}>{taskPriorityLabels[task.priority]}</span></td><td>{taskStageLabels[task.stage]}</td><td>{task.project_name || "—"}</td>
           </tr>)}</tbody></table>
         {!sorted.length && !message && <p className="project-directory-empty">No tasks found.</p>}
+      </div>
       </div>
     </section>
   );
@@ -3705,6 +3707,7 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
   const renderEntry = (entry: CalendarFeedEntry) => <button className={`calendar-entry calendar-entry-${entry.source}`} type="button" key={entry.id} onClick={() => openEntry(entry)} title={[entry.title, entry.contact, entry.project].filter(Boolean).join(" · ")}><strong>{entry.time ? `${entry.time} ` : ""}{entry.title}</strong><span>{entry.contact || entry.project || entry.owner}</span></button>;
   return <section className="prospect-calendar-page" aria-label="Directory calendar">
     <div className="prospect-directory-actions prospect-calendar-actions"><button type="button" onClick={() => { setShowForm((current) => !current); setEditingId(null); setForm(emptyCalendarEventForm(localDateKey(anchor))); }}>{showForm ? <X /> : <Plus />}{showForm ? "Cancel" : "Event"}</button></div>
+    <div className="prospect-directory-view-body">
     {showForm && <form className="prospect-calendar-form" onSubmit={submit}>
       <label>Type<select value={form.eventType} onChange={(event) => setForm({ ...form, eventType: event.target.value as CalendarEventType })}>{calendarEventTypes.map((type) => <option value={type} key={type}>{calendarEventTypeLabels[type]}</option>)}</select></label>
       <label>Title<input required maxLength={240} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
@@ -3734,6 +3737,7 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
     {view === "week" && <div className="prospect-calendar-grid prospect-calendar-week-grid">{weekDays.map((date) => <section className={localDateKey(date) === todayKey ? "is-today" : ""} key={localDateKey(date)}><header><strong>{new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(date)}</strong><span>{date.getDate()}</span></header>{rangeEntries.filter((entry) => entry.date === localDateKey(date)).map(renderEntry)}</section>)}</div>}
     {view === "day" && <div className="prospect-calendar-agenda">{rangeEntries.length ? rangeEntries.map(renderEntry) : <p>No calendar items for this day.</p>}</div>}
     {view === "agenda" && <div className="prospect-calendar-agenda">{visible.filter((entry) => entry.date >= localDateKey(anchor)).map((entry) => <section key={entry.id}><time dateTime={entry.date}>{new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(calendarDate(entry.date))}</time>{renderEntry(entry)}</section>)}</div>}
+    </div>
   </section>;
 }
 
