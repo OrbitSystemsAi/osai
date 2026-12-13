@@ -894,6 +894,8 @@ body.modal-open { overflow:hidden; }
 .prospect-contact-primary-field>span b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .prospect-contact-secondary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.prospect-social-grid{grid-auto-rows:55px;align-items:start;row-gap:0;padding:0 8px}
+.prospect-social-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .prospect-contact-business-section .prospect-contact-primary-field input{color:#526777;font:500 10px/1.45 Manrope,sans-serif}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}

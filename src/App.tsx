@@ -3199,7 +3199,7 @@ function SocialFields({ form, setForm }: { form: ProspectFormData; setForm: (nex
       <legend>Social</legend>
       <div className="prospect-form-grid prospect-social-grid">
         {socialFields.map(([key, label, placeholder]) => (
-          <label key={key}>{label}<input type="text" inputMode="url" maxLength={2048} placeholder={placeholder} autoComplete={key === "websiteUrl" ? "url" : "off"} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} onBlur={() => { const normalized = normalizeWebsiteUrl(form[key]); if (normalized !== null) setForm((current) => ({ ...current, [key]: normalized })); }} /></label>
+          <label className="prospect-social-field" key={key}><span>{label}</span><input aria-label={label} type="text" inputMode="url" maxLength={2048} placeholder={placeholder} autoComplete={key === "websiteUrl" ? "url" : "off"} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} onBlur={() => { const normalized = normalizeWebsiteUrl(form[key]); if (normalized !== null) setForm((current) => ({ ...current, [key]: normalized })); }} /></label>
         ))}
       </div>
     </fieldset>
