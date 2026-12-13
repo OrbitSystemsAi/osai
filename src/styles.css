@@ -888,6 +888,7 @@ body.modal-open { overflow:hidden; }
 .prospect-contact-subheader b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.prospect-contact-secondary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .prospect-contact-business-section .prospect-form-grid>.prospect-contact-primary-field:first-child input{color:#0c1b2a;font:700 11px/1.4 Manrope,sans-serif}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}

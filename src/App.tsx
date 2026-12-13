@@ -4016,10 +4016,10 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
               <label className="prospect-contact-primary-field"><span>Title / role</span><input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
-              <label>Company<input maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
-              <label>Industry<input maxLength={160} value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
-              <label>Business email<input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
-              <label>Business phone<input {...phoneInputProps} autoComplete="work tel" value={form.businessPhone} onChange={(event) => setForm({ ...form, businessPhone: formatUsPhoneInput(event.target.value) })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Company</span><input maxLength={160} placeholder="Company Name" autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Industry</span><input maxLength={160} placeholder="Industry" value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Business email</span><input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Business phone</span><input {...phoneInputProps} autoComplete="work tel" value={form.businessPhone} onChange={(event) => setForm({ ...form, businessPhone: formatUsPhoneInput(event.target.value) })} /></label>
             </div>
           </fieldset>
           <SocialFields form={form} setForm={setForm} />
@@ -4212,10 +4212,10 @@ function AdminProspectDetailPage({ prospectId, onBack, onView, onOpenTeam }: { p
               <label className="prospect-contact-primary-field"><span>Title / role</span><input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
-              <label>Company<input maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
-              <label>Industry<input maxLength={160} value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
-              <label>Business email<input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
-              <label>Business phone<input {...phoneInputProps} autoComplete="work tel" value={form.businessPhone} onChange={(event) => setForm({ ...form, businessPhone: formatUsPhoneInput(event.target.value) })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Company</span><input maxLength={160} placeholder="Company Name" autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Industry</span><input maxLength={160} placeholder="Industry" value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Business email</span><input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
+              <label className="prospect-contact-secondary-field"><span>Business phone</span><input {...phoneInputProps} autoComplete="work tel" value={form.businessPhone} onChange={(event) => setForm({ ...form, businessPhone: formatUsPhoneInput(event.target.value) })} /></label>
             </div>
           </fieldset>
           <SocialFields form={form} setForm={setForm} />
