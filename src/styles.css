@@ -888,14 +888,15 @@ body.modal-open { overflow:hidden; }
 .prospect-form>.prospect-contact-business-section{margin-top:-24px}.prospect-detail-form>.prospect-contact-business-section{margin-top:-32px}
 .prospect-contact-freeze{position:sticky;top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 5px);z-index:8;background:#fff}
 .prospect-contact-subheader{min-height:43px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:0 8px;border-bottom:1px solid #d9e1e5;background:#fff;box-shadow:inset 0 -1px #d9e1e5;color:#617586;font:800 9px/1.3 Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase}
-.prospect-contact-primary-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;min-height:55px;padding:2px 8px 8px;background:#fff}
-.prospect-contact-secondary-row{padding:0 8px}
+.prospect-contact-primary-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:40px;gap:0 16px;padding:0 8px;background:#fff}
+.prospect-contact-secondary-row{grid-auto-rows:40px;row-gap:0;padding:0 8px}
 .prospect-contact-subheader b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .prospect-contact-secondary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.prospect-social-grid{grid-auto-rows:55px;align-items:start;row-gap:0;padding:0 8px}
+.prospect-social-grid{grid-auto-rows:40px;align-items:start;row-gap:0;padding:0 8px}
 .prospect-social-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.prospect-contact-primary-field input,.prospect-contact-secondary-field input,.prospect-social-field input{height:40px;min-height:40px}
 .prospect-contact-business-section .prospect-contact-primary-field input{color:#526777;font:500 10px/1.45 Manrope,sans-serif}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}
@@ -916,5 +917,5 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-actions{padding-top:24px;border-top:1px solid #d9e1e5}
 @media(max-width:1250px){.prospect-opportunity-investment-row{grid-template-columns:repeat(3,minmax(140px,1fr))}.prospect-opportunity-meta-row{grid-template-columns:repeat(3,minmax(150px,1fr))}.prospect-ip-link{grid-column:1/-1}.prospect-opportunity-engagement{grid-template-columns:140px 1fr 150px 110px 42px}}
 @media(max-width:780px){.prospect-detail-toolbar{overflow-x:auto}.prospect-opportunity-meta-row,.prospect-opportunity-investment-row,.prospect-opportunity-dates-row,.prospect-opportunity-idea-copy,.prospect-opportunity-engagement{grid-template-columns:1fr}.prospect-ip-link{grid-column:auto}.prospect-opportunity-engagement>button{justify-self:end}.prospect-opportunity-title{font-size:18px!important}}
-@media(max-width:1050px){.prospect-contact-subheader{min-height:76px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:7px;padding-bottom:7px}.prospect-contact-primary-row{grid-template-columns:repeat(2,minmax(0,1fr));min-height:100px}}
+@media(max-width:1050px){.prospect-contact-subheader{min-height:76px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:7px;padding-bottom:7px}.prospect-contact-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.prospect-contact-freeze{position:static}.prospect-contact-subheader{display:none}.prospect-contact-primary-row{grid-template-columns:1fr;padding:0;border-bottom:0;box-shadow:none}.prospect-contact-primary-field>span{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important}}
