@@ -4007,7 +4007,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
-          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
+          <div className="prospect-contact-freeze">
             <div className="prospect-contact-subheader" aria-hidden="true">
               <span>Full name <b>*</b></span><span>Title / role</span><span>Contact email</span><span>Mobile phone</span>
             </div>
@@ -4017,6 +4017,8 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
               <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
             </div>
+          </div>
+          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
             <div className="prospect-form-grid prospect-contact-secondary-row">
               <label className="prospect-contact-secondary-field"><span>Company</span><input maxLength={160} placeholder="Company Name" autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
               <label className="prospect-contact-secondary-field"><span>Industry</span><input maxLength={160} placeholder="Industry" value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
@@ -4205,7 +4207,7 @@ function AdminProspectDetailPage({ prospectId, onBack, onView, onOpenTeam }: { p
               }
             }}
           >
-          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
+          <div className="prospect-contact-freeze">
             <div className="prospect-contact-subheader" aria-hidden="true">
               <span>Full name <b>*</b></span><span>Title / role</span><span>Contact email</span><span>Mobile phone</span>
             </div>
@@ -4215,6 +4217,8 @@ function AdminProspectDetailPage({ prospectId, onBack, onView, onOpenTeam }: { p
               <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
             </div>
+          </div>
+          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
             <div className="prospect-form-grid prospect-contact-secondary-row">
               <label className="prospect-contact-secondary-field"><span>Company</span><input maxLength={160} placeholder="Company Name" autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
               <label className="prospect-contact-secondary-field"><span>Industry</span><input maxLength={160} placeholder="Industry" value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
