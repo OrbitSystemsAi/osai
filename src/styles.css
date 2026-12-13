@@ -885,11 +885,13 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-form .prospect-label-text{display:inline-flex;align-items:baseline;gap:2px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit}.prospect-detail-form .prospect-required-marker{color:#c83b2e;font-size:12px;font-weight:800}
 .prospect-contact-business-section .prospect-form-grid{margin-top:0}
 .prospect-contact-subheader{position:sticky;top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 5px);z-index:8;min-height:43px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;padding:0 8px;border-bottom:1px solid #d9e1e5;background:#fff;box-shadow:inset 0 -1px #d9e1e5;color:#617586;font:800 9px/1.3 Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.prospect-contact-primary-row{position:sticky;top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 48px);z-index:7;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;min-height:55px;padding:2px 8px 8px;border-bottom:1px solid #d9e1e5;background:#fff;box-shadow:inset 0 -1px #d9e1e5}
+.prospect-contact-secondary-row{padding-top:16px}
 .prospect-contact-subheader b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span b{color:#c83b2e;font-size:12px}
 .prospect-contact-primary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .prospect-contact-secondary-field>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.prospect-contact-business-section .prospect-form-grid>.prospect-contact-primary-field:first-child input{color:#0c1b2a;font:700 11px/1.4 Manrope,sans-serif}
+.prospect-contact-business-section .prospect-contact-primary-field input{color:#526777;font:500 10px/1.45 Manrope,sans-serif}
 .prospect-detail-form .prospect-opportunity-card{padding:22px 0;border:0;border-top:1px solid #cbd6db;background:#fff}
 .prospect-detail-form .prospect-opportunity-card:first-child{border-top:0}
 .prospect-opportunity-card>header{display:flex;align-items:center;justify-content:space-between;gap:16px}
@@ -909,5 +911,5 @@ body.modal-open { overflow:hidden; }
 .prospect-detail-actions{padding-top:24px;border-top:1px solid #d9e1e5}
 @media(max-width:1250px){.prospect-opportunity-investment-row{grid-template-columns:repeat(3,minmax(140px,1fr))}.prospect-opportunity-meta-row{grid-template-columns:repeat(3,minmax(150px,1fr))}.prospect-ip-link{grid-column:1/-1}.prospect-opportunity-engagement{grid-template-columns:140px 1fr 150px 110px 42px}}
 @media(max-width:780px){.prospect-detail-toolbar{overflow-x:auto}.prospect-opportunity-meta-row,.prospect-opportunity-investment-row,.prospect-opportunity-dates-row,.prospect-opportunity-idea-copy,.prospect-opportunity-engagement{grid-template-columns:1fr}.prospect-ip-link{grid-column:auto}.prospect-opportunity-engagement>button{justify-self:end}.prospect-opportunity-title{font-size:18px!important}}
-@media(max-width:1050px){.prospect-contact-subheader{min-height:76px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:7px;padding-bottom:7px}}
-@media(max-width:650px){.prospect-contact-subheader{display:none}.prospect-contact-primary-field>span{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important}}
+@media(max-width:1050px){.prospect-contact-subheader{min-height:76px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:7px;padding-bottom:7px}.prospect-contact-primary-row{top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 81px);grid-template-columns:repeat(2,minmax(0,1fr));min-height:100px}}
+@media(max-width:650px){.prospect-contact-subheader{display:none}.prospect-contact-primary-row{position:static;grid-template-columns:1fr;padding:0;border-bottom:0;box-shadow:none}.prospect-contact-primary-field>span{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important}}
