@@ -4007,18 +4007,15 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       </div>}
       {showForm && activeView !== "tasks" && (
         <form className="prospect-form" onSubmit={submit}>
-          <fieldset>
-            <legend>Contact</legend>
-            <div className="prospect-form-grid">
-              <label>Full name <span>Required</span><input required maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
-              <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
-              <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-              <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
+          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
+            <div className="prospect-contact-subheader" aria-hidden="true">
+              <span>Full name <b>*</b></span><span>Title / role</span><span>Contact email</span><span>Mobile phone</span>
             </div>
-          </fieldset>
-          <fieldset>
-            <legend>Business</legend>
             <div className="prospect-form-grid">
+              <label className="prospect-contact-primary-field"><span>Full name <b>*</b></span><input required aria-required="true" maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Title / role</span><input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
               <label>Company<input maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
               <label>Industry<input maxLength={160} value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
               <label>Business email<input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
@@ -4206,18 +4203,15 @@ function AdminProspectDetailPage({ prospectId, onBack, onView, onOpenTeam }: { p
               }
             }}
           >
-          <fieldset>
-            <legend>Contact</legend>
-            <div className="prospect-form-grid">
-              <label><span className="prospect-label-text">Full name <b className="prospect-required-marker" aria-hidden="true">*</b></span><input required aria-required="true" maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
-              <label>Title / role<input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
-              <label>Contact email<input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-              <label>Mobile phone<input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
+          <fieldset className="prospect-contact-business-section" aria-label="Contact and business">
+            <div className="prospect-contact-subheader" aria-hidden="true">
+              <span>Full name <b>*</b></span><span>Title / role</span><span>Contact email</span><span>Mobile phone</span>
             </div>
-          </fieldset>
-          <fieldset>
-            <legend>Business</legend>
             <div className="prospect-form-grid">
+              <label className="prospect-contact-primary-field"><span>Full name <b>*</b></span><input required aria-required="true" maxLength={120} autoComplete="name" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Title / role</span><input maxLength={120} autoComplete="organization-title" value={form.contactTitle} onChange={(event) => setForm({ ...form, contactTitle: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Contact email</span><input type="email" maxLength={254} placeholder="name@example.com" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+              <label className="prospect-contact-primary-field"><span>Mobile phone</span><input {...phoneInputProps} autoComplete="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: formatUsPhoneInput(event.target.value) })} /></label>
               <label>Company<input maxLength={160} autoComplete="organization" value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} /></label>
               <label>Industry<input maxLength={160} value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} /></label>
               <label>Business email<input type="email" maxLength={254} placeholder="contact@company.com" autoComplete="work email" value={form.businessEmail} onChange={(event) => setForm({ ...form, businessEmail: event.target.value })} /></label>
