@@ -12,6 +12,15 @@ async function loadIdea(id: string, authUserId: string, isAdmin: boolean) {
     SELECT idea.*, owner.display_name AS owner_name, project.name AS project_name,
       (${isAdmin} OR idea.owner_auth_user_id = ${authUserId}) AS can_edit,
       (idea.owner_auth_user_id = ${authUserId}) AS is_owner,
+      EXISTS (SELECT 1 FROM venture_teams relationship_team
+        JOIN venture_team_members relationship_member ON relationship_member.team_id = relationship_team.id
+        WHERE relationship_team.member_idea_id = idea.id AND relationship_member.auth_user_id = ${authUserId}
+          AND idea.owner_auth_user_id <> ${authUserId}) AS is_partner,
+      EXISTS (SELECT 1 FROM member_idea_interest_expressions relationship_interest
+        WHERE relationship_interest.idea_id = idea.id AND relationship_interest.requester_auth_user_id = ${authUserId}
+          AND relationship_interest.status = 'active') AS is_investor,
+      EXISTS (SELECT 1 FROM member_idea_watches relationship_watch
+        WHERE relationship_watch.idea_id = idea.id AND relationship_watch.auth_user_id = ${authUserId}) AS is_watching,
       coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id', member.id, 'authUserId', member.auth_user_id, 'name', profile.display_name,
         'teamRole', member.team_role, 'decisionAuthority', member.decision_authority,

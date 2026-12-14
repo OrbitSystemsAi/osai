@@ -89,6 +89,7 @@ Public visitors must not be forced through portfolio or NDA concepts merely to u
 ## 5. Planning and implementation rules
 
 - Begin with the user, business objective, and intended conversion or task outcome.
+- Treat role impact as a required part of every request. Before implementation, identify the behavior for administrators, members, clients, project or Team participants, and unauthenticated/public users wherever applicable. Implement and verify every affected role instead of treating one role's experience as the default for all others.
 - Trace proposed pages and features through the approved process and page flows.
 - Preserve clear boundaries between public, member, General NDA, project NDA, beta, and internal access levels.
 - Validate authorization on the server for every protected route, mutation, file, video, and API response.

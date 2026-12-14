@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, CircleDollarSign, FileText, Lightbulb, Plus, ShieldCheck, Users, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, Plus, ShieldCheck, X } from "lucide-react";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
+import PageHead from "./PageHead";
 
 type IdeaListItem = {
   id: string; owner_auth_user_id: string; owner_name: string; title: string; brief: string; description: string;
   lifecycle_stage: "idea" | "project"; project_name?: string; visibility: string; partnership_status: "closed" | "open";
   investment_readiness: string; investment_path: string; accepts_nonbinding_interest: boolean; can_edit: boolean;
-  is_owner: boolean;
+  is_owner: boolean; is_partner: boolean; is_investor: boolean; is_watching: boolean;
   team_members: number; pending_requests: number; updated_at: string;
 };
 type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; request_type: IdeaRequestType; status: string; requester_name?: string; request_note: string; created_at: string };
@@ -30,7 +31,7 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   const [ideas, setIdeas] = useState<IdeaListItem[]>([]);
   const [requests, setRequests] = useState<GovernanceRequest[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [mode, setMode] = useState<"mine" | "public" | "review">(role === "admin" ? "review" : "mine");
+  const [mode, setMode] = useState<"all" | "mine" | "partner" | "investor" | "watching" | "public" | "review">("all");
   const [message, setMessage] = useState("Loading ideas…");
   const [creating, setCreating] = useState(false);
   const load = useCallback(async () => {
@@ -41,10 +42,14 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   }, []);
   useEffect(() => { void load(); }, [load]);
   if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} onBack={() => { setSelectedId(""); void load(); }} />;
-  const visible = ideas.filter((idea) => mode === "public"
-    ? (role === "admin" ? !idea.is_owner : idea.visibility === "public")
-    : mode === "mine" ? idea.is_owner : false);
-  const summary = { total: ideas.length, mine: ideas.filter((idea) => idea.is_owner).length, public: ideas.filter((idea) => idea.visibility === "public").length, partners: ideas.filter((idea) => idea.partnership_status === "open").length, ready: ideas.filter((idea) => idea.investment_readiness === "ready").length };
+  const visible = ideas.filter((idea) => mode === "all" ? true
+    : mode === "mine" ? idea.is_owner
+    : mode === "partner" ? idea.is_partner
+    : mode === "investor" ? idea.is_investor
+    : mode === "watching" ? idea.is_watching
+    : mode === "public" ? idea.visibility === "public"
+    : false);
+  const summary = { mine: ideas.filter((idea) => idea.is_owner).length, partner: ideas.filter((idea) => idea.is_partner).length, investor: ideas.filter((idea) => idea.is_investor).length, watching: ideas.filter((idea) => idea.is_watching).length, public: ideas.filter((idea) => idea.visibility === "public").length };
   const createIdea = async () => {
     const title = window.prompt("Idea name");
     if (!title?.trim()) return;
@@ -57,20 +62,19 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     try { await ideasRequest(`/api/ideas/requests/${requestId}`, { method: "PATCH", body: JSON.stringify({ decision }) }); await load(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not record the decision."); }
   };
-  return <section className="ideas-workspace">
+  const filterLabel = mode === "all" ? "All authorized ideas" : mode === "review" ? "Approval requests" : statusLabel(mode);
+  return <>
+    <PageHead title="Ideas" bar={<nav className="structured-page-header ideas-page-menu" aria-label="Ideas page menu"><button className={mode !== "review" ? "active" : ""} onClick={() => setMode("all")}>Ideas</button>{role === "admin" && <><i>/</i><button className={mode === "review" ? "active" : ""} onClick={() => setMode("review")}>Approvals ({requests.length})</button></>}</nav>} />
+    <section className="ideas-workspace">
     <div className="ideas-actions"><button className="idea-primary-action" type="button" onClick={() => void createIdea()} disabled={creating}><Plus /> {creating ? "Creating…" : "Idea"}</button></div>
-    <div className="ideas-summary" aria-label="Idea lifecycle summary">
-      <article><Lightbulb /><span>Visible to you</span><strong>{summary.total}</strong></article>
-      <article><FileText /><span>Owned</span><strong>{summary.mine}</strong></article>
-      <article><ShieldCheck /><span>Public</span><strong>{summary.public}</strong></article>
-      <article><Users /><span>Open to partners</span><strong>{summary.partners}</strong></article>
-      <article><CircleDollarSign /><span>Investment ready</span><strong>{summary.ready}</strong></article>
+    <div className="ideas-summary" aria-label="Idea relationship filters">
+      <button type="button" className={mode === "mine" ? "active" : ""} aria-pressed={mode === "mine"} onClick={() => setMode(mode === "mine" ? "all" : "mine")}><span>Mine</span><strong>{summary.mine}</strong></button>
+      <button type="button" className={mode === "partner" ? "active" : ""} aria-pressed={mode === "partner"} onClick={() => setMode(mode === "partner" ? "all" : "partner")}><span>Partner</span><strong>{summary.partner}</strong></button>
+      <button type="button" className={mode === "investor" ? "active" : ""} aria-pressed={mode === "investor"} onClick={() => setMode(mode === "investor" ? "all" : "investor")}><span>Investor</span><strong>{summary.investor}</strong></button>
+      <button type="button" className={mode === "watching" ? "active" : ""} aria-pressed={mode === "watching"} onClick={() => setMode(mode === "watching" ? "all" : "watching")}><span>Watching</span><strong>{summary.watching}</strong></button>
+      <button type="button" className={mode === "public" ? "active" : ""} aria-pressed={mode === "public"} onClick={() => setMode(mode === "public" ? "all" : "public")}><span>Public</span><strong>{summary.public}</strong></button>
     </div>
-    <nav className="ideas-tabs" aria-label="Idea views">
-      <button className={mode === "mine" ? "active" : ""} onClick={() => setMode("mine")}>My Ideas</button>
-      <button className={mode === "public" ? "active" : ""} onClick={() => setMode("public")}>Public Ideas</button>
-      {role === "admin" && <button className={mode === "review" ? "active" : ""} onClick={() => setMode("review")}>Approval Requests ({requests.length})</button>}
-    </nav>
+    <div className="ideas-list-subheader"><span>{mode === "review" ? "REQUEST" : "IDEA / PROJECT"}</span><span>{filterLabel}</span></div>
     {message && <p className="ideas-message" role="status">{message}</p>}
     {mode === "review" ? <div className="idea-review-list">{requests.map((request) => <article key={request.id}>
       <div><span>{ideaRequestLabel(request.request_type)}</span><h2>{request.idea_title}</h2><p>Requested by {request.requester_name}{request.request_note ? ` · ${request.request_note}` : ""}</p></div>
@@ -80,7 +84,8 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
       <span className="idea-directory-stage">{idea.lifecycle_stage}</span><h2>{idea.title}</h2><p>{idea.brief || "A basic brief has not been added."}</p>
       <dl><div><dt>Owner</dt><dd>{idea.owner_name}</dd></div><div><dt>Visibility</dt><dd>{statusLabel(idea.visibility)}</dd></div><div><dt>Team</dt><dd>{idea.team_members}</dd></div><div><dt>Partners</dt><dd>{idea.partnership_status === "open" ? "Open" : "Closed"}</dd></div></dl>
     </button>)}{!visible.length && !message && <p className="ideas-empty">No ideas are available in this view.</p>}</div>}
-  </section>;
+    </section>
+  </>;
 }
 
 function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string; onBack: () => void }) {
@@ -103,11 +108,16 @@ function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string;
     try { await ideasRequest(`/api/ideas/${idea.id}/requests`, { method: "POST", body: JSON.stringify({ requestType }) }); setMessage(role === "admin" ? "Change approved." : "Request sent for administrator approval."); await load(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not send the request."); }
   };
-  if (!idea) return <section className="idea-detail"><button className="idea-back" onClick={onBack}><ArrowLeft /> All Ideas</button><p>{message}</p></section>;
+  const toggleWatching = async () => {
+    if (!idea) return;
+    try { await ideasRequest(`/api/ideas/${idea.id}/watch`, { method: "PATCH", body: JSON.stringify({ watching: !idea.is_watching }) }); setMessage(idea.is_watching ? "Removed from Watching." : "Added to Watching."); await load(); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not update Watching."); }
+  };
+  if (!idea) return <><PageHead title="Ideas" /><section className="idea-detail"><button className="idea-back" onClick={onBack}><ArrowLeft /> All Ideas</button><p>{message}</p></section></>;
   const tabs = [["overview", "Overview"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
-  return <section className="idea-detail">
+  return <><PageHead title={idea.title} bar={<nav className="structured-page-header ideas-page-menu" aria-label="Idea detail menu"><button type="button" onClick={onBack}>Ideas</button><i>/</i><button type="button" className="active">Details</button></nav>} /><section className="idea-detail">
     <button className="idea-back" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
-    <header><div><span>{statusLabel(idea.lifecycle_stage)} · {statusLabel(idea.visibility)}</span><h1>{idea.title}</h1><p>{idea.brief || "Add a short basic brief."}</p></div>{idea.can_edit && <button className="idea-save" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}</header>
+    <header><div><span>{statusLabel(idea.lifecycle_stage)} · {statusLabel(idea.visibility)}</span><p>{idea.brief || "Add a short basic brief."}</p></div><div className="idea-detail-actions"><button className="idea-watch" type="button" aria-pressed={idea.is_watching} onClick={() => void toggleWatching()}><Eye /> {idea.is_watching ? "Watching" : "Watch"}</button>{idea.can_edit && <button className="idea-save" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}</div></header>
     <nav className="idea-detail-tabs">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => setTab(value)}>{label}</button>)}</nav>
     {message && <p className="ideas-message" role="status">{message}</p>}
     {tab === "overview" && <Overview idea={idea} update={update} requestChange={requestChange} />}
@@ -115,7 +125,7 @@ function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string;
     {tab === "financial" && <PlanEditor editable={idea.can_edit} title="Financial development" intro="Record assumptions, sources, budgets, economics, forecasts, scenarios, and funding needs. Every figure remains an estimate until verified." sections={financialPlanSections} value={idea.financial_plan} onChange={(financial_plan) => update("financial_plan", financial_plan)} publicSummary />}
     {tab === "team" && <TeamAccess idea={idea} role={role} reload={load} />}
     {tab === "interest" && <Interest idea={idea} reload={load} />}
-  </section>;
+  </section></>;
 }
 
 function Overview({ idea, update, requestChange }: { idea: IdeaDetail; update: <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => void; requestChange: (type: IdeaRequestType) => Promise<void> }) {

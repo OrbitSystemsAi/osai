@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS member_idea_interest_expressions (
 
 ALTER TABLE venture_teams DROP CONSTRAINT IF EXISTS venture_teams_source_type_check;
 ALTER TABLE venture_teams DROP CONSTRAINT IF EXISTS venture_teams_check;
+ALTER TABLE venture_teams DROP CONSTRAINT IF EXISTS venture_teams_source_check;
 ALTER TABLE venture_teams ADD COLUMN IF NOT EXISTS member_idea_id uuid REFERENCES member_ideas(id) ON DELETE CASCADE;
 ALTER TABLE venture_teams ADD CONSTRAINT venture_teams_source_type_check CHECK (source_type IN ('idea', 'project', 'member_idea'));
 ALTER TABLE venture_teams ADD CONSTRAINT venture_teams_source_check CHECK (

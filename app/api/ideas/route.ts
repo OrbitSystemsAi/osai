@@ -17,6 +17,15 @@ export async function GET(request: Request) {
         idea.created_at, idea.updated_at,
         (${profile.role === 'admin'} OR idea.owner_auth_user_id = ${profile.authUserId}) AS can_edit,
         (idea.owner_auth_user_id = ${profile.authUserId}) AS is_owner,
+        EXISTS (SELECT 1 FROM venture_teams relationship_team
+          JOIN venture_team_members relationship_member ON relationship_member.team_id = relationship_team.id
+          WHERE relationship_team.member_idea_id = idea.id AND relationship_member.auth_user_id = ${profile.authUserId}
+            AND idea.owner_auth_user_id <> ${profile.authUserId}) AS is_partner,
+        EXISTS (SELECT 1 FROM member_idea_interest_expressions relationship_interest
+          WHERE relationship_interest.idea_id = idea.id AND relationship_interest.requester_auth_user_id = ${profile.authUserId}
+            AND relationship_interest.status = 'active') AS is_investor,
+        EXISTS (SELECT 1 FROM member_idea_watches relationship_watch
+          WHERE relationship_watch.idea_id = idea.id AND relationship_watch.auth_user_id = ${profile.authUserId}) AS is_watching,
         coalesce((SELECT count(*)::int FROM venture_team_members member
           JOIN venture_teams team ON team.id = member.team_id
           WHERE team.member_idea_id = idea.id), 0) AS team_members,

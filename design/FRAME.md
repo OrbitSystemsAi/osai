@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.7
+Version: 1.8
 Last Updated: 2026-12-14
 
 ## Frame Strategy
@@ -97,6 +97,24 @@ Verification requirements:
 - The right edge of the page header, divider, summary tiles, body subheader, and body content is exactly 40 px inside the member-frame edge on desktop.
 - These checks are required after any change to member-frame width, padding, overflow, sticky positioning, tables, grids, or Directory page structure.
 
+## F05 — Universal Authenticated Page Composition
+
+Status: Approved and in implementation
+Routes: Every `/member/*` route
+Roles: Administrator, member, client, and authorized project or Team participant
+
+Every authenticated page uses the same vertical composition demonstrated by Directory:
+
+1. Page title
+2. Page menu or contextual information row
+3. Shared horizontal divider
+4. Scrolling action-button space, whether populated or intentionally reserved
+5. Five aligned summary tiles when the page has meaningful aggregate or relationship metrics
+6. Body subheader immediately before the related data, cards, form group, board, or calendar content
+7. Page content
+
+The frame geometry is role-independent. Permission changes the available menu entries, actions, metrics, and records—not the title, divider, tile, subheader, margin, or sticky rules. Detail pages replace the create action with the applicable back or contextual action while retaining the same alignment. Pages without meaningful metrics do not invent tiles; their action area and body subheader still align to the shared frame.
+
 ## Locked Decisions
 
 - Complete member page headers remain visible while their page content scrolls.
@@ -108,6 +126,8 @@ Verification requirements:
 - The current member navigation and responsive breakpoint remain unchanged in this revision.
 - Directory body subheaders remain above their first data row and freeze beneath the complete page header; action buttons and summary tiles do not freeze.
 - The desktop Directory frame uses one shared 40 px right boundary and never permits document-level horizontal scrolling.
+- Every authenticated role uses the same page-title, menu-row, divider, action-space, summary-tile, and body-subheader geometry. Role-specific authorization changes content, never the frame.
+- Every new feature and layout change must document and verify its behavior for administrators, members, clients, authorized project or Team participants, and unauthenticated users where applicable.
 
 ## Open Decisions
 
@@ -122,6 +142,8 @@ Verification requirements:
 
 ### 2026-12-14
 
+- Established Directory as the visual reference for every authenticated page and every application role.
+- Added the universal authenticated-page composition and role-impact verification requirement.
 - Documented the authoritative placement and sticky behavior for all Directory body subheaders.
 - Locked action buttons and summary tiles as scrolling content above the body subheader.
 - Locked the 40 px desktop right boundary across headers, dividers, tiles, subheaders, and body content.

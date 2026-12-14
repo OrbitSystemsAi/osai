@@ -15,6 +15,7 @@ import { calendarEventStages, calendarEventStatuses, calendarEventTypes, type Ca
 import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
 import { teamDecisionAuthorityLabels, teamIpTreatmentLabels, teamRoleLabels, type TeamDecisionAuthority, type TeamIpTreatment, type VentureTeamRole } from "./lib/venture-team";
 import MemberIdeasPage from "./MemberIdeasPage";
+import PageHead from "./PageHead";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -6126,39 +6127,6 @@ function ProfilePage({ identity, role, onSaved }: { identity: MemberIdentity; ro
   );
 }
 
-const structuredPageContext: Record<string, { header: string }> = {
-  "Beta Programs": {
-    header: "Programs",
-  },
-  Updates: {
-    header: "Project Updates",
-  },
-  Users: {
-    header: "User Directory",
-  },
-  "Profile & Security": {
-    header: "Account Settings",
-  },
-  Notifications: {
-    header: "Notification Center",
-  },
-};
-function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNode }) {
-  const context = structuredPageContext[title];
-  return (
-    <>
-      <div className="member-page-freeze page-head-freeze">
-        <header className="member-page-head">
-          <h1>{title}</h1>
-        </header>
-        {bar}
-        {!bar && context && <div className="structured-page-header"><span>{context.header}</span></div>}
-        {!bar && !context && <div className="member-page-divider" aria-hidden="true" />}
-      </div>
-      <div className="page-head-freeze-spacer" aria-hidden="true" />
-    </>
-  );
-}
 function AdminSectionPage({ title, description }: { title: string; description: string }) {
   return (
     <>
@@ -6490,7 +6458,7 @@ function MemberHub() {
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
     dashboard: <Dashboard role={role} />,
     projects: <ProjectsPage isAdmin={role === "admin"} />,
-    ideas: <><PageHead title="Ideas" intro="" /><MemberIdeasPage role={role} /></>,
+    ideas: <MemberIdeasPage role={role} />,
     teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={role === "admin"} /></>,
     "team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin={false} onBack={backToTeams} onSaved={openTeam} /> : <VentureTeamsPage onOpen={openTeam} isAdmin={false} />,
     legal: <AgreementsPage isAdmin={role === "admin"} />,

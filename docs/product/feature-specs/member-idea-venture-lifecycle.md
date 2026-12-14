@@ -48,6 +48,20 @@ The project does not need to be complete before participation or investment-read
 - In the administrator workspace, **My Ideas** contains only administrator-owned ideas; member-owned ideas appear under **Public Ideas** regardless of their approval state so administrators can oversee them without being represented as their owner.
 - API authorization is authoritative; navigation and hidden controls are not access controls.
 
+## Relationship views across roles
+
+The same five relationship filters apply to administrators and members: **Mine**, **Partner**, **Investor**, **Watching**, and **Public**. Their meanings do not change by role. Administrators retain access to every idea, but administrator access must not be counted as ownership, partnership, investment interest, or watching.
+
+| Filter | Included ideas |
+| --- | --- |
+| Mine | The authenticated profile is the idea owner. |
+| Partner | The authenticated profile is an approved Team participant other than the owner. |
+| Investor | The authenticated profile has an active non-binding indication of interest. |
+| Watching | The authenticated profile explicitly selected Watch. |
+| Public | Public visibility was approved. |
+
+The filters may overlap. The default **All Ideas** view shows every idea the current role is authorized to access. Clients do not receive the member idea workspace. Unauthenticated visitors do not receive the authenticated workspace or its relationship data.
+
 ## Team and participation
 
 - Creating an idea automatically creates its Team and assigns the creator as Primary Owner with final decision authority.
@@ -88,4 +102,6 @@ Every number must be described as an assumption, estimate, target, scenario, or 
 - Business and financial workspaces persist with the idea.
 - Non-owner viewers receive only the member-facing financial summary, not the internal model.
 - Non-binding interest cannot be recorded unless public visibility and investment readiness are approved.
+- Mine, Partner, Investor, Watching, and Public use the same relationship definitions for members and administrators, and each summary tile filters the authorized idea list.
+- Watching persists per application profile and never grants access to an otherwise unauthorized idea.
 - Every governed request, decision, participation approval, and interest expression creates an audit event.

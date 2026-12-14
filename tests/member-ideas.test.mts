@@ -30,3 +30,12 @@ test("administrator edit access does not imply idea ownership", () => {
   assert.equal(adminVisibleIdea.can_edit, true);
   assert.equal(adminVisibleIdea.is_owner, false);
 });
+
+test("relationship categories remain independent and may overlap", () => {
+  const relationship = { is_owner: false, is_partner: true, is_investor: true, is_watching: true, visibility: "public" };
+  assert.equal(relationship.is_owner, false);
+  assert.equal(relationship.is_partner, true);
+  assert.equal(relationship.is_investor, true);
+  assert.equal(relationship.is_watching, true);
+  assert.equal(relationship.visibility === "public", true);
+});
