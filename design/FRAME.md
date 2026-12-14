@@ -115,7 +115,7 @@ Every authenticated page uses the same vertical composition demonstrated by Dire
 
 The frame geometry is role-independent. Permission changes the available menu entries, actions, metrics, and records—not the title, divider, tile, subheader, margin, or sticky rules. Detail pages replace the create action with the applicable back or contextual action while retaining the same alignment. Pages without meaningful metrics do not invent tiles; their action area and body subheader still align to the shared frame.
 
-Action controls use the Directory `+ Contact` geometry as the source of truth: `36 px` minimum height, `14 px` horizontal padding, `10 px` corner radius, `11 px` bold Manrope text, `14 px` icon, `-28 px` action-area top offset, and `8 px` space below the action area before the summary tiles. New page-specific create buttons must reuse these values rather than approximating them.
+Action controls use the Directory `+ Contact` geometry as the source of truth: `36 px` minimum height, `14 px` horizontal padding, `10 px` corner radius, `11 px` bold Manrope text, and a `14 px` icon. The rendered control begins `16 px` below the page-menu divider and ends `18 px` above the summary tiles. These rendered edge-to-edge distances are the invariant; page wrappers must compensate for their own padding rather than applying the Directory's internal margin values blindly. New page-specific create buttons must reuse these values rather than approximating them.
 
 ## Locked Decisions
 
