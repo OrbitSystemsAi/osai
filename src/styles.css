@@ -1013,6 +1013,10 @@ body.modal-open { overflow:hidden; }
 }
 
 /* Keep sortable subheaders in document order and sticky beneath the fixed page header. */
+.member-content {
+  overflow:visible;
+}
+
 .prospect-directory-list,
 .prospect-pipeline-body .prospect-pipeline,
 .prospect-team-list,
@@ -1020,6 +1024,10 @@ body.modal-open { overflow:hidden; }
 .prospect-task-list,
 .prospect-calendar-grid {
   overflow:visible;
+}
+
+.prospect-pipeline-body .prospect-pipeline {
+  grid-template-columns:repeat(6,minmax(0,1fr));
 }
 
 .prospect-directory-list table,
