@@ -990,3 +990,24 @@ body.modal-open { overflow:hidden; }
 .prospect-pipeline-body .prospect-pipeline {
   grid-template-columns:repeat(6,minmax(180px,1fr));
 }
+
+/* Keep destructive controls visually light while preserving a full click target. */
+.prospect-opportunity-delete,
+.prospect-opportunity-engagement > button {
+  border:0;
+  background:transparent;
+}
+
+.prospect-opportunity-delete:hover,
+.prospect-opportunity-delete:focus-visible,
+.prospect-opportunity-engagement > button:hover,
+.prospect-opportunity-engagement > button:focus-visible {
+  border:0;
+  background:#f3f5f6;
+}
+
+.prospect-opportunity-delete svg,
+.prospect-opportunity-engagement > button svg {
+  width:12px;
+  height:12px;
+}
