@@ -88,6 +88,11 @@ type CatalogProject = {
   subCategoryBriefDescription?: string;
   subCategoryLongDescription?: string;
   milestones: Milestone[];
+  partnerCount: number;
+  investorCount: number;
+  watchingCount: number;
+  waitlistCount: number;
+  userCount: number;
 };
 type MemberProjectContent = {
   milestones: Milestone[];
@@ -102,7 +107,7 @@ const projectPitchSections = ["Timeline", "Problem", "Solution", "Competition", 
 const adminProjectPitchSections = [...projectPitchSections, "Access"] as const;
 function ProjectPitchLinks({ active, onSelect, sections = projectPitchSections }: { active?: string; onSelect?: (section: string) => void; sections?: readonly string[] }) {
   return (
-    <nav className="project-pitch-links" aria-label="Project presentation sections">
+    <nav className="project-pitch-links structured-page-header" aria-label="Project presentation sections">
       {sections.map((label) => (
         <a
           className={active === label ? "active" : undefined}
@@ -121,6 +126,20 @@ function ProjectPitchLinks({ active, onSelect, sections = projectPitchSections }
         </a>
       ))}
     </nav>
+  );
+}
+type ProjectRelationshipCounts = { partnerCount: number; investorCount: number; watchingCount: number; waitlistCount: number; userCount: number };
+function ProjectSummaryTiles({ counts }: { counts: ProjectRelationshipCounts }) {
+  return (
+    <section className="prospect-summary-grid project-summary-grid" aria-label="Project relationship summary">
+      {[
+        ["Partners", counts.partnerCount],
+        ["Investors", counts.investorCount],
+        ["Watching", counts.watchingCount],
+        ["Waitlist", counts.waitlistCount],
+        ["Users", counts.userCount],
+      ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+    </section>
   );
 }
 const activeProjectAccess = new Set(["project_agreement_signed", "project_access_approved"]);
@@ -147,6 +166,11 @@ const catalogProjectFromApi = (
     subcategory_brief_description?: string;
     subcategory_long_description?: string;
     milestones?: Milestone[];
+    partner_count?: number;
+    investor_count?: number;
+    watching_count?: number;
+    waitlist_count?: number;
+    user_count?: number;
   },
   index: number,
   isAdmin: boolean,
@@ -170,6 +194,11 @@ const catalogProjectFromApi = (
   subCategoryImageUrl: project.subcategory_image_url?.trim() || "",
   subCategoryBriefDescription: project.subcategory_brief_description?.trim() || "",
   subCategoryLongDescription: project.subcategory_long_description?.trim() || "",
+  partnerCount: Number(project.partner_count || 0),
+  investorCount: Number(project.investor_count || 0),
+  watchingCount: Number(project.watching_count || 0),
+  waitlistCount: Number(project.waitlist_count || 0),
+  userCount: Number(project.user_count || 0),
   milestones: Array.isArray(project.milestones) ? project.milestones : [],
   status: isAdmin || activeProjectAccess.has(project.membership_status || "") ? "Full access" : pendingProjectAccess.has(project.membership_status || "") ? "Access requested" : "Preview",
   tone: ["teal", "blue", "slate"][index % 3],
@@ -1293,10 +1322,13 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
     </div>
   );
   return (
-    <div className="project-detail member-project-detail member-limited-project">
-      <button className="project-back" type="button" onClick={onBack}>
+    <>
+      <PageHead title={project.name} intro="" bar={<ProjectPitchLinks active={activeSection} onSelect={setActiveSection} />} />
+      <div className="project-detail member-project-detail member-limited-project">
+      <button className="project-back project-action-button" type="button" onClick={onBack}>
         <ArrowLeft /> All projects
       </button>
+      <ProjectSummaryTiles counts={project} />
       <section className="project-identity">
         {cover}
         <div>
@@ -1307,7 +1339,6 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
             </button>
           </div>
           <p>{project.description || "No project brief has been added."}</p>
-          <ProjectPitchLinks active={activeSection} onSelect={setActiveSection} />
           {requestMessage && (
             <small className="member-access-message" role="status">
               {requestMessage}
@@ -1351,7 +1382,8 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
           <p className="member-pitch-subtitle">{memberPitchSubtitles[activeSection]}</p>
         )}
       </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -1591,27 +1623,18 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
     <p>{projectDescription}</p>
   );
   return (
-    <div className="project-detail member-project-detail">
-      <nav className="project-section-links" aria-label="Project sections">
-        <a
-          href="/member/projects"
-          onClick={(event) => {
-            event.preventDefault();
-            onBack();
-          }}
-        >
-          Projects
-        </a>
-        <a href="#overview">Overview</a>
-        <a href="#milestones">Milestones</a>
-        <a href="#tasks">Tasks</a>
-      </nav>
+    <>
+      <PageHead title={name || project.name} intro="" bar={<ProjectPitchLinks />} />
+      <div className="project-detail member-project-detail">
+      <button className="project-back project-action-button" type="button" onClick={onBack}>
+        <ArrowLeft /> All projects
+      </button>
+      <ProjectSummaryTiles counts={project} />
       <section className={`project-identity${isAdmin ? " admin-project-identity" : ""}`} id="overview">
         {cover}
         <div>
           {title}
           {descriptionContent}
-          <ProjectPitchLinks />
           {adminMessage && (
             <small className="admin-edit-message" role="status">
               {adminMessage}
@@ -1696,7 +1719,8 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -2953,6 +2977,10 @@ type AdminProjectDetail = AdminProject & {
   sub_category: string;
   user_goal: number;
   user_actual: number;
+  partner_count: number;
+  investor_count: number;
+  watching_count: number;
+  waitlist_count: number;
   cost_budget: number;
   cost_actual: number;
   adoption_rate: number;
@@ -4641,6 +4669,10 @@ function projectDetailFromApi(project: AdminProjectDetail): AdminProjectDetail {
     sub_category: project.sub_category || "",
     user_goal: Number(project.user_goal),
     user_actual: Number(project.user_actual),
+    partner_count: Number(project.partner_count || 0),
+    investor_count: Number(project.investor_count || 0),
+    watching_count: Number(project.watching_count || 0),
+    waitlist_count: Number(project.waitlist_count || 0),
     cost_budget: Number(project.cost_budget),
     cost_actual: Number(project.cost_actual),
     adoption_rate: Number(project.adoption_rate),
@@ -5186,8 +5218,8 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
   if (!project || !draft)
     return (
       <>
-        <PageHead title="Project Details" intro="" />
-        <button className="project-back" onClick={onBack}>
+        <PageHead title="Loading project…" intro="" bar={<ProjectPitchLinks active={pitchSection} onSelect={setPitchSection} sections={adminProjectPitchSections} />} />
+        <button className="project-back project-action-button" onClick={onBack}>
           <ArrowLeft /> All Projects
         </button>
         <p className="profile-message" role="status">
@@ -5405,20 +5437,12 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
   };
   return (
     <>
-      <PageHead title="Project Details" intro="" />
+      <PageHead title={draft.name || "Project Title"} intro="" bar={<ProjectPitchLinks active={pitchSection} onSelect={setPitchSection} sections={adminProjectPitchSections} />} />
       <div className="project-detail admin-project-detail">
         <header className="project-page-header">
-          <nav className="project-section-links" aria-label="Project administration">
-            <a href="#overview">Overview</a>
-            <a href="#tasks">Tasks</a>
-            <a href="#analytics">Analytics</a>
-            <a href="#reports">Reports</a>
-            <a href="/member/admin-users">Users</a>
-            <a href="#settings">Settings</a>
-          </nav>
           <div className="project-detail-nav">
             <a
-              className="project-back"
+              className="project-back project-action-button"
               href="/member/projects"
               onClick={(event) => {
                 event.preventDefault();
@@ -5428,6 +5452,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
               <ArrowLeft /> All projects
             </a>
           </div>
+          <ProjectSummaryTiles counts={{ partnerCount: draft.partner_count, investorCount: draft.investor_count, watchingCount: draft.watching_count, waitlistCount: draft.waitlist_count, userCount: draft.user_actual }} />
           <section className="project-identity admin-project-identity" id="overview">
             <div className="project-cover admin-hover-edit">
               {draft.image_url ? (
@@ -5572,7 +5597,6 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                   </span>
                 ))}
               </div>
-              <ProjectPitchLinks active={pitchSection} onSelect={setPitchSection} sections={adminProjectPitchSections} />
             </div>
           </section>
           {message && message !== "Loading project…" && message !== "Saving…" && (
@@ -6488,8 +6512,8 @@ function MemberHub() {
   const visibleNav = role === "admin"
     ? [
         ...adminPrimaryNav.filter(({ slug }) => slug === "ideas"),
-        ...adminAudienceNav,
         ...adminPrimaryNav.filter(({ slug }) => slug === "projects"),
+        ...adminAudienceNav,
         adminToolsNavItem,
         ...adminPrimaryNav.filter(({ slug }) => !["ideas", "projects"].includes(slug)),
         ...sidebarUtilityNav.filter(({ slug }) => slug !== "profile"),

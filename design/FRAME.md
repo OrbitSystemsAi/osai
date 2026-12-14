@@ -144,6 +144,8 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 
 ### 2026-12-14
 
+- Standardized Project Details across roles: the actual idea/project name is the fixed page title, the role-appropriate pitch menu lives in the fixed page header, the All Projects action uses the shared outlined button schema, and the administrator-only Access item remains excluded from member navigation.
+- Added the Project Details relationship summary in the fixed order Partners, Investors, Watching, Waitlist, and Users using project-linked aggregate records; moved Projects directly beneath Ideas in the primary navigation for every role.
 - Hid Pulse and its navigation entry without deleting the route implementation. Ideas is now the first visible authenticated navigation item for every role; legacy Pulse URLs resolve to Ideas.
 - Connected Ideas relationship tiles to durable idea/team relationships: Mine includes the record owner and `primary_owner` team role, while Partner includes authorized non-owner team membership. Converted projects remain in these tiles because they retain the same idea and Team relationship.
 - Converted the Ideas catalog from cards to sortable rows with a sticky body subheader. The approved columns are Idea / Project, Stage, Owner, Visibility, Partners, Team, Investment, and Updated; relationship tiles filter the authorized set before column sorting is applied.

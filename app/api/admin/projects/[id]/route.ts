@@ -55,7 +55,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         p.user_goal, p.cost_budget, p.cost_actual, p.adoption_rate, p.forecast_penetration,
         p.ai_assisted_estimate_hours, p.billable_hours,
         p.milestones, p.tasks, p.problem_content, p.solution_content, p.competition_content,
-        p.market_content, p.business_model_content, p.created_at, p.updated_at, count(pm.auth_user_id)::int AS user_actual
+        p.market_content, p.business_model_content, p.created_at, p.updated_at,
+        count(pm.auth_user_id) FILTER (WHERE pm.status IN ('project_agreement_signed', 'project_access_approved'))::int AS user_actual,
+        (SELECT count(*)::int FROM member_idea_participation_requests participation JOIN member_ideas idea ON idea.id=participation.idea_id WHERE idea.project_id=p.id AND participation.status='approved') AS partner_count,
+        (SELECT count(*)::int FROM member_idea_interest_expressions interest JOIN member_ideas idea ON idea.id=interest.idea_id WHERE idea.project_id=p.id AND interest.status='active') AS investor_count,
+        (SELECT count(*)::int FROM member_idea_watches watch JOIN member_ideas idea ON idea.id=watch.idea_id WHERE idea.project_id=p.id) AS watching_count,
+        count(pm.auth_user_id) FILTER (WHERE pm.status IN ('project_access_requested', 'project_review_pending', 'project_information_required', 'project_agreement_pending'))::int AS waitlist_count
       FROM projects p
       LEFT JOIN project_memberships pm ON pm.project_id = p.id
       WHERE p.id = ${id}::uuid
