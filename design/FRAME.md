@@ -144,6 +144,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 
 ### 2026-12-14
 
+- Converted the Ideas catalog from cards to sortable rows with a sticky body subheader. The approved columns are Idea / Project, Stage, Owner, Visibility, Partners, Team, Investment, and Updated; relationship tiles filter the authorized set before column sorting is applied.
 - Established Directory as the visual reference for every authenticated page and every application role.
 - Added the universal authenticated-page composition and role-impact verification requirement.
 - Documented the authoritative placement and sticky behavior for all Directory body subheaders.

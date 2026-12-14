@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Eye, Plus, ShieldCheck, X } from "lucide-react";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
@@ -17,6 +17,7 @@ type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; req
 type TeamMember = { id: string; authUserId: string; name: string; teamRole: VentureTeamRole; decisionAuthority: string; participationScope: string; proposedIpTreatment: string };
 type ParticipationRequest = { id: string; requesterName: string; requestedRole: VentureTeamRole; offer: string; experience: string; availability: string; ownershipExpectation: string; status: string; createdAt: string };
 type IdeaDetail = IdeaListItem & { business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number };
+type IdeaSortKey = "name" | "stage" | "owner" | "visibility" | "partners" | "team" | "investment" | "updated";
 
 async function ideasRequest(path: string, init?: RequestInit) {
   const response = await fetch(path, { cache: "no-store", headers: { "Content-Type": "application/json", ...(init?.headers || {}) }, ...init });
@@ -26,12 +27,17 @@ async function ideasRequest(path: string, init?: RequestInit) {
 }
 
 const statusLabel = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const formatIdeaDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
+};
 
 export default function MemberIdeasPage({ role }: { role: "client" | "member" | "admin" }) {
   const [ideas, setIdeas] = useState<IdeaListItem[]>([]);
   const [requests, setRequests] = useState<GovernanceRequest[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [mode, setMode] = useState<"all" | "mine" | "partner" | "investor" | "watching" | "public" | "review">("all");
+  const [sort, setSort] = useState<{ key: IdeaSortKey; direction: "asc" | "desc" }>({ key: "updated", direction: "desc" });
   const [message, setMessage] = useState("Loading ideas…");
   const [creating, setCreating] = useState(false);
   const load = useCallback(async () => {
@@ -41,14 +47,26 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load ideas."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} onBack={() => { setSelectedId(""); void load(); }} />;
-  const visible = ideas.filter((idea) => mode === "all" ? true
+  const sortedIdeas = useMemo(() => ideas.filter((idea) => mode === "all" ? true
     : mode === "mine" ? idea.is_owner
     : mode === "partner" ? idea.is_partner
     : mode === "investor" ? idea.is_investor
     : mode === "watching" ? idea.is_watching
     : mode === "public" ? idea.visibility === "public"
-    : false);
+    : false).map((idea, index) => ({ idea, index })).sort((left, right) => {
+    const value = (item: IdeaListItem) => sort.key === "name" ? (item.project_name || item.title)
+      : sort.key === "stage" ? item.lifecycle_stage
+      : sort.key === "owner" ? item.owner_name
+      : sort.key === "visibility" ? item.visibility
+      : sort.key === "partners" ? item.partnership_status
+      : sort.key === "team" ? item.team_members
+      : sort.key === "investment" ? item.investment_readiness
+      : new Date(item.updated_at).getTime();
+    const a = value(left.idea); const b = value(right.idea);
+    const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
+  }).map(({ idea }) => idea), [ideas, mode, sort]);
+  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} onBack={() => { setSelectedId(""); void load(); }} />;
   const summary = { mine: ideas.filter((idea) => idea.is_owner).length, partner: ideas.filter((idea) => idea.is_partner).length, investor: ideas.filter((idea) => idea.is_investor).length, watching: ideas.filter((idea) => idea.is_watching).length, public: ideas.filter((idea) => idea.visibility === "public").length };
   const createIdea = async () => {
     const title = window.prompt("Idea name");
@@ -62,6 +80,12 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     try { await ideasRequest(`/api/ideas/requests/${requestId}`, { method: "PATCH", body: JSON.stringify({ decision }) }); await load(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not record the decision."); }
   };
+  const changeSort = (key: IdeaSortKey) => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+  const columns: Array<{ key: IdeaSortKey; label: string }> = [
+    { key: "name", label: "Idea / Project" }, { key: "stage", label: "Stage" }, { key: "owner", label: "Owner" },
+    { key: "visibility", label: "Visibility" }, { key: "partners", label: "Partners" }, { key: "team", label: "Team" },
+    { key: "investment", label: "Investment" }, { key: "updated", label: "Updated" },
+  ];
   const filterLabel = mode === "all" ? "All authorized ideas" : mode === "review" ? "Approval requests" : statusLabel(mode);
   return <>
     <PageHead title="Ideas" bar={<nav className="structured-page-header ideas-page-menu" aria-label="Ideas page menu"><button className={mode !== "review" ? "active" : ""} onClick={() => setMode("all")}>Ideas</button>{role === "admin" && <><i>/</i><button className={mode === "review" ? "active" : ""} onClick={() => setMode("review")}>Approvals ({requests.length})</button></>}</nav>} />
@@ -74,16 +98,28 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
       <button type="button" className={mode === "watching" ? "active" : ""} aria-pressed={mode === "watching"} onClick={() => setMode(mode === "watching" ? "all" : "watching")}><span>Watching</span><strong>{summary.watching}</strong></button>
       <button type="button" className={mode === "public" ? "active" : ""} aria-pressed={mode === "public"} onClick={() => setMode(mode === "public" ? "all" : "public")}><span>Public</span><strong>{summary.public}</strong></button>
     </div>
-    <div className="ideas-list-subheader"><span>{mode === "review" ? "REQUEST" : "IDEA / PROJECT"}</span><span>{filterLabel}</span></div>
+    {mode === "review" && <div className="ideas-list-subheader"><span>REQUEST</span><span>{filterLabel}</span></div>}
     {message && <p className="ideas-message" role="status">{message}</p>}
     {mode === "review" ? <div className="idea-review-list">{requests.map((request) => <article key={request.id}>
       <div><span>{ideaRequestLabel(request.request_type)}</span><h2>{request.idea_title}</h2><p>Requested by {request.requester_name}{request.request_note ? ` · ${request.request_note}` : ""}</p></div>
       <div><button onClick={() => void decide(request.id, "approved")}><Check /> Approve</button><button onClick={() => void decide(request.id, "declined")}><X /> Decline</button></div>
     </article>)}{!requests.length && <p className="ideas-empty">No approval requests are waiting.</p>}</div> :
-    <div className="idea-directory">{visible.map((idea) => <button type="button" key={idea.id} onClick={() => setSelectedId(idea.id)}>
-      <span className="idea-directory-stage">{idea.lifecycle_stage}</span><h2>{idea.title}</h2><p>{idea.brief || "A basic brief has not been added."}</p>
-      <dl><div><dt>Owner</dt><dd>{idea.owner_name}</dd></div><div><dt>Visibility</dt><dd>{statusLabel(idea.visibility)}</dd></div><div><dt>Team</dt><dd>{idea.team_members}</dd></div><div><dt>Partners</dt><dd>{idea.partnership_status === "open" ? "Open" : "Closed"}</dd></div></dl>
-    </button>)}{!visible.length && !message && <p className="ideas-empty">No ideas are available in this view.</p>}</div>}
+    <div className="idea-directory" role="region" aria-label={`Sortable ideas · ${filterLabel}`} tabIndex={0}>
+      <table>
+        <thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={`Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
+        <tbody>{sortedIdeas.map((idea) => <tr key={idea.id} onClick={() => setSelectedId(idea.id)}>
+          <td><button type="button" onClick={(event) => { event.stopPropagation(); setSelectedId(idea.id); }}><strong>{idea.project_name || idea.title}</strong><span>{idea.brief || "A basic brief has not been added."}</span></button></td>
+          <td>{statusLabel(idea.lifecycle_stage)}</td>
+          <td>{idea.owner_name}</td>
+          <td>{statusLabel(idea.visibility)}</td>
+          <td>{idea.partnership_status === "open" ? "Open" : "Closed"}</td>
+          <td>{idea.team_members}</td>
+          <td>{statusLabel(idea.investment_readiness)}</td>
+          <td><time dateTime={idea.updated_at}>{formatIdeaDate(idea.updated_at)}</time></td>
+        </tr>)}</tbody>
+      </table>
+      {!sortedIdeas.length && !message && <p className="ideas-empty">No ideas are available in this view.</p>}
+    </div>}
     </section>
   </>;
 }
