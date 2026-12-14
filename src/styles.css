@@ -864,7 +864,7 @@ body.modal-open { overflow:hidden; }
 @media(max-width:700px){.venture-team-notes{grid-template-columns:1fr}.venture-team-members article{grid-template-columns:1fr}}
 
 /* Keep the Calendar controls and weekday rail aligned with the shared frozen page header. */
-.prospect-calendar-page{--calendar-toolbar-height:155px}
+.prospect-calendar-page{--calendar-toolbar-height:166px}
 .prospect-calendar-toolbar{top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 5px);z-index:9}
 .prospect-calendar-grid{overflow:visible}
 .prospect-calendar-weekday{top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + var(--calendar-toolbar-height) + 5px);z-index:8;box-shadow:inset 0 -1px #d9e1e5}
