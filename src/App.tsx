@@ -6434,8 +6434,9 @@ function MemberHub() {
   const adminPageTitle = page === "admin-profile" ? "Profile & Security" : adminNav.find(({ slug }) => slug === page)?.label || "Admin";
   const isDashboard = page === "dashboard";
   const isStructuredPage = ["pulse", "pulse-editor", "ideas", "beta-programs", "updates", "profile", "notifications", "support", "teams", "team-detail", "admin-prospect-detail", "admin-team-detail", "admin-tools", ...adminAudienceNav.map(({ slug }) => slug), ...adminNav.map(({ slug }) => slug)].includes(page);
-  const isProjectEdit = page === "projects" && new URLSearchParams(window.location.search).has("adminEdit");
-  const isProjectsCatalog = page === "projects" && !window.location.pathname.split("/").filter(Boolean)[2] && !isProjectEdit;
+  const projectRouteSlug = window.location.pathname.split("/").filter(Boolean)[2];
+  const isProjectDetail = page === "projects" && (new URLSearchParams(window.location.search).has("adminEdit") || Boolean(projectRouteSlug));
+  const isProjectsCatalog = page === "projects" && !isProjectDetail;
   return (
     <div className="member-shell">
       <aside className={`member-sidebar ${navOpen ? "open" : ""}`}>
@@ -6477,7 +6478,7 @@ function MemberHub() {
         </nav>
       </aside>
       <div className="member-main">
-        {isDashboard || isStructuredPage || page === "legal" || isProjectsCatalog || isProjectEdit ? (
+        {isDashboard || isStructuredPage || page === "legal" || isProjectsCatalog || isProjectDetail ? (
           <header className="member-topbar agreements-mobile-topbar">
             <button className="member-menu" onClick={() => setNavOpen(!navOpen)} aria-label="Open navigation">
               <Menu />
@@ -6491,7 +6492,7 @@ function MemberHub() {
             <span className="topbar-title">{role === "admin" ? "Admin Hub" : role === "member" ? "Member Hub" : `${accountRoleLabels[role]} Hub`}</span>
           </header>
         )}
-        <main className={`member-content${isDashboard ? " dashboard-content" : isStructuredPage ? " structured-content" : page === "legal" || page === "admin-legal" ? " agreements-content" : isProjectsCatalog ? " projects-content" : isProjectEdit ? " project-details-content" : ""}`}>
+        <main className={`member-content${isDashboard ? " dashboard-content" : isStructuredPage ? " structured-content" : page === "legal" || page === "admin-legal" ? " agreements-content" : isProjectsCatalog ? " projects-content" : isProjectDetail ? " project-details-content" : ""}`}>
           {isAdminPage && (
             <div className="admin-page-header">
               <header className="member-page-head"><h1>{adminPageTitle}</h1></header>
