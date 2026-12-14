@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, LockKeyhole, Mail, Menu, Activity, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, Lightbulb, LockKeyhole, Mail, Menu, Activity, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
 import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
@@ -14,6 +14,7 @@ import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-ta
 import { calendarEventStages, calendarEventStatuses, calendarEventTypes, type CalendarEventStage, type CalendarEventStatus, type CalendarEventType } from "./lib/calendar-events";
 import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
 import { teamDecisionAuthorityLabels, teamIpTreatmentLabels, teamRoleLabels, type TeamDecisionAuthority, type TeamIpTreatment, type VentureTeamRole } from "./lib/venture-team";
+import MemberIdeasPage from "./MemberIdeasPage";
 
 const PROJECT_TITLE_MAX = 40;
 const PROJECT_DESCRIPTION_MAX = 300;
@@ -32,6 +33,7 @@ type MemberNavItem = {
 const memberNav: MemberNavItem[] = [
   { slug: "pulse", label: "Pulse", icon: Activity },
   { slug: "projects", label: "Projects", icon: FolderKanban },
+  { slug: "ideas", label: "Ideas", icon: Lightbulb },
   { slug: "teams", label: "Teams", icon: Users },
   { slug: "legal", label: "Legal", icon: FileCheck2 },
   { slug: "beta-programs", label: "Beta Programs", icon: FlaskConical },
@@ -3380,7 +3382,7 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
 }
 
 type VentureTeamMember = { id?: string; prospectId?: string; authUserId?: string; name: string; email?: string; teamRole: VentureTeamRole; hierarchyRank: number; decisionAuthority: TeamDecisionAuthority; participationScope: string; proposedOwnershipPercentage: number | null; proposedIpTreatment: TeamIpTreatment };
-type VentureTeam = { id: string; source_type: "idea" | "project"; prospect_id?: string; opportunity_id?: string; project_id?: string; title: string; decision_structure: string; ownership_notes: string; ip_assignment_notes: string; legal_preparation_notes: string; updated_at: string; members: VentureTeamMember[] };
+type VentureTeam = { id: string; source_type: "idea" | "project" | "member_idea"; prospect_id?: string; opportunity_id?: string; project_id?: string; member_idea_id?: string; title: string; decision_structure: string; ownership_notes: string; ip_assignment_notes: string; legal_preparation_notes: string; updated_at: string; members: VentureTeamMember[] };
 type TeamData = { teams: VentureTeam[]; sources?: { ideas: Array<{ prospect_id: string; prospect_name: string; opportunity_id: string; title: string }>; projects: Array<{ id: string; title: string }> }; contacts?: Array<{ id: string; name: string; company_name: string; team_function: string }>; profiles?: Array<{ auth_user_id: string; name: string; email: string; role: string }> };
 
 function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?: string; onOpen: (teamId: string, source?: string) => void; isAdmin: boolean }) {
@@ -3409,7 +3411,7 @@ function VentureTeamsPage({ searchQuery = "", onOpen, isAdmin }: { searchQuery?:
   const summary = useMemo(() => ({
     teams: rows.length,
     projects: rows.filter((row) => row.type === "project").length,
-    ideas: rows.filter((row) => row.type === "idea").length,
+    ideas: rows.filter((row) => row.type === "idea" || row.type === "member_idea").length,
     members: new Set(teams.flatMap((team) => team.members.map((member) => member.prospectId || member.authUserId || member.email || member.name))).size,
     prepared: teams.length,
   }), [rows, teams]);
@@ -3529,7 +3531,7 @@ function VentureTeamDetailPage({ teamId, isAdmin, onBack, onSaved }: { teamId: s
       setData(result);
       const current = result.teams.find((item) => item.id === teamId);
       if (current) {
-        setSource(current.source_type === "project" ? `project:${current.project_id}` : `idea:${current.prospect_id}:${current.opportunity_id}`);
+        setSource(current.source_type === "project" ? `project:${current.project_id}` : current.source_type === "member_idea" ? `member_idea:${current.member_idea_id}` : `idea:${current.prospect_id}:${current.opportunity_id}`);
         setDecisionStructure(current.decision_structure || ""); setOwnershipNotes(current.ownership_notes || ""); setIpAssignmentNotes(current.ip_assignment_notes || ""); setLegalPreparationNotes(current.legal_preparation_notes || "");
         setMembers(current.members.map((member) => ({ identity: member.prospectId ? `prospect:${member.prospectId}` : `profile:${member.authUserId}`, teamRole: member.teamRole, hierarchyRank: member.hierarchyRank, decisionAuthority: member.decisionAuthority, participationScope: member.participationScope || "", proposedOwnershipPercentage: member.proposedOwnershipPercentage === null ? "" : String(member.proposedOwnershipPercentage), proposedIpTreatment: member.proposedIpTreatment })));
       }
@@ -3540,7 +3542,7 @@ function VentureTeamDetailPage({ teamId, isAdmin, onBack, onSaved }: { teamId: s
   const sourceOptions = [
     ...(data.sources?.ideas || []).map((idea) => ({ value: `idea:${idea.prospect_id}:${idea.opportunity_id}`, label: `Idea · ${idea.title} · ${idea.prospect_name}` })),
     ...(data.sources?.projects || []).map((project) => ({ value: `project:${project.id}`, label: `Project · ${project.title}` })),
-    ...(team && !data.sources ? [{ value: team.source_type === "project" ? `project:${team.project_id}` : `idea:${team.prospect_id}:${team.opportunity_id}`, label: `${team.source_type === "project" ? "Project" : "Idea"} · ${team.title}` }] : []),
+    ...(team ? [{ value: team.source_type === "project" ? `project:${team.project_id}` : team.source_type === "member_idea" ? `member_idea:${team.member_idea_id}` : `idea:${team.prospect_id}:${team.opportunity_id}`, label: `${team.source_type === "project" ? "Project" : "Idea"} · ${team.title}` }] : []),
   ];
   const selectedSource = sourceOptions.find((option) => option.value === source);
   const identityOptions = [
@@ -6488,6 +6490,7 @@ function MemberHub() {
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
     dashboard: <Dashboard role={role} />,
     projects: <ProjectsPage isAdmin={role === "admin"} />,
+    ideas: <><PageHead title="Ideas" intro="" /><MemberIdeasPage role={role} /></>,
     teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={role === "admin"} /></>,
     "team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin={false} onBack={backToTeams} onSaved={openTeam} /> : <VentureTeamsPage onOpen={openTeam} isAdmin={false} />,
     legal: <AgreementsPage isAdmin={role === "admin"} />,
@@ -6522,11 +6525,11 @@ function MemberHub() {
         ...adminPrimaryNav.filter(({ slug }) => !["pulse", "projects"].includes(slug)),
         ...sidebarUtilityNav.filter(({ slug }) => slug !== "profile"),
       ]
-    : [...memberNav, ...sidebarUtilityNav];
+    : [...memberNav.filter(({ slug }) => role === "member" || slug !== "ideas"), ...sidebarUtilityNav];
   const isAdminPage = role === "admin" && adminNav.some(({ slug }) => slug === page);
   const adminPageTitle = page === "admin-profile" ? "Profile & Security" : adminNav.find(({ slug }) => slug === page)?.label || "Admin";
   const isDashboard = page === "dashboard";
-  const isStructuredPage = ["pulse", "pulse-editor", "beta-programs", "updates", "profile", "notifications", "support", "teams", "team-detail", "admin-prospect-detail", "admin-team-detail", "admin-tools", ...adminAudienceNav.map(({ slug }) => slug), ...adminNav.map(({ slug }) => slug)].includes(page);
+  const isStructuredPage = ["pulse", "pulse-editor", "ideas", "beta-programs", "updates", "profile", "notifications", "support", "teams", "team-detail", "admin-prospect-detail", "admin-team-detail", "admin-tools", ...adminAudienceNav.map(({ slug }) => slug), ...adminNav.map(({ slug }) => slug)].includes(page);
   const isProjectEdit = page === "projects" && new URLSearchParams(window.location.search).has("adminEdit");
   const isProjectsCatalog = page === "projects" && !window.location.pathname.split("/").filter(Boolean)[2] && !isProjectEdit;
   return (

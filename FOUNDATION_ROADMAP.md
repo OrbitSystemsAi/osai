@@ -110,6 +110,9 @@ Access should be derived from durable records: user identity, role, invitation, 
 - **FeedbackTheme** — an analyzed cluster that links back to its source feedback
 - **AuditEvent** — security- and agreement-relevant activity
 - **InterestExpression** — non-binding future investment interest, kept distinct from an offering or transaction
+- **MemberIdea** — a member-owned private-to-public venture record containing its brief, lifecycle state, partnership settings, business plan, and financial-development work
+- **MemberIdeaRequest** — an auditable request for public visibility, project conversion, or investment readiness that requires administrator approval when submitted by a non-administrator
+- **ParticipationRequest** — a proposed venture role and contribution routed through the idea owner and then an administrator before Team membership is granted
 
 ## 7. Delivery roadmap
 
@@ -194,6 +197,9 @@ Access should be derived from durable records: user identity, role, invitation, 
 
 - Educational project and traction information
 - Clearly labeled, non-binding expressions of interest
+- Member-owned business-plan development covering problem, solution, customer and market, competition, business model, go-to-market, operations, team, risk/validation, and funding strategy
+- Financial development covering sourced assumptions, development budget, unit economics, operating forecasts, scenarios, funding plan, and a deliberately published member-facing potential summary
+- Owner-requested and administrator-approved public visibility, project conversion, participation, and investment readiness
 - Eligibility and jurisdiction questions designed with counsel
 - Investor-relations data room with stronger access and audit controls
 - Cap-table and reporting requirements mapped before selecting vendors

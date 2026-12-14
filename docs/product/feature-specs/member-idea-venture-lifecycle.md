@@ -1,0 +1,90 @@
+---
+title: Member Idea and Venture Lifecycle
+status: approved
+owner: Product
+last_updated: 2026-12-14
+---
+
+# Member Idea and Venture Lifecycle
+
+## Outcome
+
+Members can originate an idea, develop it into a business and project, form a team, invite participation, prepare its financial model, publish an approved basic brief, and collect non-binding participation or investment interest. Administrator approval remains the final boundary for every non-administrator request that expands visibility, team access, project status, or investment readiness.
+
+## Lifecycle
+
+```mermaid
+flowchart LR
+  MEMBER[Approved Member] --> IDEA[Private Idea]
+  IDEA --> TEAM[Owner-led Team]
+  IDEA --> PLAN[Business Plan]
+  IDEA --> FINANCE[Financial Development]
+  IDEA --> PROJECTREQ[Project Conversion Request]
+  PROJECTREQ --> ADMIN1{Admin Review}
+  ADMIN1 -->|Approve| PROJECT[Project-stage Venture]
+  IDEA --> VISREQ[Public Visibility Request]
+  VISREQ --> ADMIN2{Admin Review}
+  ADMIN2 -->|Approve| PUBLIC[Public Basic Brief]
+  PUBLIC --> PARTNERREQ[Participation Request]
+  PARTNERREQ --> OWNER{Owner Review}
+  OWNER -->|Advance| ADMIN3{Admin Approval}
+  ADMIN3 -->|Approve| TEAM
+  FINANCE --> READYREQ[Investment-readiness Request]
+  READYREQ --> ADMIN4{Admin Review}
+  ADMIN4 -->|Approve| INTEREST[Non-binding Interest]
+```
+
+The project does not need to be complete before participation or investment-readiness review. Readiness is a separate, administrator-approved state supported by the business plan, financial model, team, evidence, and disclosures.
+
+## Visibility and authorization
+
+- A new idea is private.
+- Its owner and administrators may see it immediately.
+- Approved team members may see it through their immutable application profile ID.
+- Other members may see only ideas whose public visibility has been approved.
+- A member owner requests public visibility; the request never publishes content by itself.
+- An administrator may approve or decline the request. The decision and actor are audited.
+- Administrators can see all ideas and governance requests.
+- API authorization is authoritative; navigation and hidden controls are not access controls.
+
+## Team and participation
+
+- Creating an idea automatically creates its Team and assigns the creator as Primary Owner with final decision authority.
+- A public idea may be open or closed to participation requests.
+- A requester identifies the requested role, what they offer, relevant experience, availability, and any ownership expectation.
+- The owner may decline or advance a request.
+- A non-administrator owner's approval sends the request to an administrator; it does not grant Team access.
+- Administrator approval creates the Team membership. Proposed role, ownership, decision, and IP entries remain planning data until executed in counsel-approved legal documents.
+
+## Business-plan workflow
+
+The plan develops these sections: Problem, Solution, Customer & Market, Competition, Business Model, Go to Market, Operations, Team, Risks & Validation, and Funding Strategy. Owners and administrators can edit the complete plan. Approved public/member views receive only the basic brief and the deliberately published portions.
+
+## Financial-development workflow
+
+The financial workspace develops Assumptions & Sources, Development Budget, Unit Economics, Operating Forecast, Scenarios, and Funding Plan & Use of Funds. A separate member-facing summary communicates financial potential without exposing the complete internal model.
+
+Every number must be described as an assumption, estimate, target, scenario, or verified actual. Forecasts are not guarantees. Sources, dates, rationale, and confidence should be recorded in the applicable section.
+
+## Non-binding investment interest
+
+- Supported future routes are Regulation Crowdfunding, accredited/VC participation, or both.
+- The initial release collects non-binding intention only.
+- The experience accepts no funds, creates no reservation or allocation, and makes no commitment or securities offer.
+- Interest opens only when the idea is publicly approved, investment readiness is administrator-approved, and the owner/admin enables collection.
+- The record captures participant type, optional amount range, possible timeframe, questions, and the acknowledgement version.
+- Actual offerings, eligibility checks, KYC/AML, custody, payment, allocation, cap-table changes, tax reporting, and securities communications remain deferred until counsel and compliant providers approve the operating model.
+
+## Acceptance criteria
+
+- Members can create, update, and view their own private ideas.
+- Idea creation automatically creates an owner-led Team.
+- Administrators can see every idea and all pending governance requests.
+- Public visibility, project conversion, and investment readiness requested by a member remain pending until administrator approval.
+- Approved project conversion creates a main-level draft project, its legal project group, and a review-pending owner membership while retaining the originating idea record.
+- Only the owner, an administrator, an approved Team member, or an authenticated member viewing an approved public idea can retrieve it.
+- Participation requires owner routing and administrator approval before Team membership is created.
+- Business and financial workspaces persist with the idea.
+- Non-owner viewers receive only the member-facing financial summary, not the internal model.
+- Non-binding interest cannot be recorded unless public visibility and investment readiness are approved.
+- Every governed request, decision, participation approval, and interest expression creates an audit event.
