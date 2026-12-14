@@ -927,6 +927,9 @@ body.modal-open { overflow:hidden; }
   padding-right:40px;
   box-sizing:content-box;
 }
+.prospect-directory-body { padding-right:70px; }
+.prospect-directory-body.is-score-expanded,
+.prospect-directory-body.is-date-expanded { padding-right:76px; }
 .prospect-directory-actions,
 .prospect-summary-grid,
 .prospect-pipeline-body .prospect-summary-grid,
