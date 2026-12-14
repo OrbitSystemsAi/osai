@@ -106,7 +106,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         SET opportunity_entries = (
           SELECT jsonb_agg(
             CASE
-              WHEN opportunity.value->>'id' = ${opportunityId} THEN opportunity.value || jsonb_build_object('pipelineStage', ${pipelineStage})
+              WHEN opportunity.value->>'id' = ${opportunityId} THEN opportunity.value || jsonb_build_object('pipelineStage', ${pipelineStage}::text)
               ELSE opportunity.value
             END
             ORDER BY opportunity.ordinality
