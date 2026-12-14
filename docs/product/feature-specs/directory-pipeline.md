@@ -50,4 +50,3 @@ Give OSai administrators a stage-based view of active ideas and projects so oppo
 - Drag-and-drop, keyboard focus, stage selection, and opening the contact detail continue to work.
 - Empty stages retain their existing empty state.
 - Desktop, tablet, and mobile layouts remain usable without accidental page-level horizontal overflow.
-
