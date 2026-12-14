@@ -32,6 +32,7 @@ Give OSai administrators a stage-based view of active ideas and projects so oppo
 - Long content must wrap or clamp inside the square without changing the card's external dimensions or causing horizontal overflow.
 - The entire card remains keyboard-accessible and opens the associated contact detail record.
 - Cards remain draggable between Pipeline Stage Columns, and the stage selector remains available as an accessible alternative.
+- The stage selector uses an unboxed treatment at rest; a visible keyboard-focus indicator remains available for accessibility.
 - Hover, focus, dragging, and drop-target states remain visibly distinct.
 
 ## Layout behavior
