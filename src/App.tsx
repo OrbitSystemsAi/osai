@@ -1331,19 +1331,21 @@ function MemberLimitedProjectDetail({ project, onBack, onProjectChange }: { proj
       <ProjectSummaryTiles counts={project} />
       <section className="project-identity">
         {cover}
-        <div>
-          <div className="member-project-title-row">
-            <h1>{project.name}</h1>
-            <button className="request-access-pill" type="button" disabled={requesting || hasAccess || requestPending} onClick={() => void requestAccess()}>
-              {requesting ? "Sending…" : hasAccess ? "Access Granted" : requestPending ? "Access Requested" : "Request Access"}
-            </button>
-          </div>
-          <p>{project.description || "No project brief has been added."}</p>
+        <div className="project-copy-panel">
+          <p className="project-description-copy">{project.description || "No project brief has been added."}</p>
           {requestMessage && (
             <small className="member-access-message" role="status">
               {requestMessage}
             </small>
           )}
+          <div className="project-copy-footer">
+            <div className="project-classification" aria-label="Project classification">
+              {[project.industry, project.category, project.subCategory].filter(Boolean).map((value, index) => <span className="project-classification-segment" key={value}>{index > 0 && <span className="project-classification-divider" aria-hidden="true">/</span>}<strong>{value}</strong></span>)}
+            </div>
+            <button className="request-access-pill" type="button" disabled={requesting || hasAccess || requestPending} onClick={() => void requestAccess()}>
+              {requesting ? "Sending…" : hasAccess ? "Access Granted" : requestPending ? "Access Requested" : "Request Access"}
+            </button>
+          </div>
         </div>
       </section>
       <section className="member-project-preview-body" aria-live="polite">
@@ -1393,6 +1395,7 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
   const [description, setDescription] = useState(project.description);
   const [imageUrl, setImageUrl] = useState(project.imageUrl || "");
   const [editingPart, setEditingPart] = useState<"title" | "description" | null>(null);
+  const [savedDescription, setSavedDescription] = useState(false);
   const [adminMessage, setAdminMessage] = useState("");
   useEffect(() => {
     if (!isAdmin) return;
@@ -1468,6 +1471,8 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
         imageUrl,
       });
       setEditingPart(null);
+      setSavedDescription(true);
+      window.setTimeout(() => setSavedDescription(false), 1000);
       setAdminMessage("");
     } catch (error) {
       setAdminMessage(error instanceof Error ? error.message : "Could not save this project.");
@@ -1555,72 +1560,17 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
       )}
     </div>
   );
-  const title = isAdmin ? (
-    editingPart === "title" ? (
-      <div className="admin-inline-editor">
-        <input aria-label="Project title" maxLength={PROJECT_TITLE_MAX} value={name} onChange={(event) => setName(event.target.value)} />
-        <small>
-          {name.length}/{PROJECT_TITLE_MAX}
-        </small>
-        <button type="button" onClick={() => void saveText()}>
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setName(adminProject?.name || project.name);
-            setEditingPart(null);
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-    ) : (
-      <div className="admin-hover-edit admin-title-edit">
-        <h1 className="admin-hover-content">{name}</h1>
-        <div className="admin-hover-actions">
-          <button type="button" onClick={() => setEditingPart("title")}>
-            <Pencil /> Edit
-          </button>
-        </div>
-      </div>
-    )
-  ) : (
-    <h1>{name}</h1>
-  );
   const projectDescription = description || "No project brief has been added.";
   const descriptionContent = isAdmin ? (
     editingPart === "description" ? (
-      <div className="admin-inline-editor">
-        <textarea aria-label="Project description" maxLength={PROJECT_DESCRIPTION_MAX} value={description} onChange={(event) => setDescription(event.target.value)} />
-        <small>
-          {description.length}/{PROJECT_DESCRIPTION_MAX}
-        </small>
-        <button type="button" onClick={() => void saveText()}>
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setDescription(adminProject?.description || project.description);
-            setEditingPart(null);
-          }}
-        >
-          Cancel
-        </button>
+      <div className="admin-inline-editor admin-description-inline-editor project-description-editor">
+        <textarea autoFocus aria-label="Project description" maxLength={PROJECT_DESCRIPTION_MAX} value={description} onChange={(event) => setDescription(event.target.value)} onBlur={() => void saveText()} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.blur(); } if (event.key === "Escape") { setDescription(adminProject?.description || project.description); setEditingPart(null); } }} />
       </div>
     ) : (
-      <div className="admin-hover-edit admin-description-edit">
-        <p className="admin-hover-content">{projectDescription}</p>
-        <div className="admin-hover-actions">
-          <button type="button" onClick={() => setEditingPart("description")}>
-            <Pencil /> Edit
-          </button>
-        </div>
-      </div>
+      <button className={`project-description-trigger${savedDescription ? " project-field-saved" : ""}`} type="button" onClick={() => setEditingPart("description")}>{projectDescription}</button>
     )
   ) : (
-    <p>{projectDescription}</p>
+    <p className="project-description-copy">{projectDescription}</p>
   );
   return (
     <>
@@ -1632,9 +1582,11 @@ function MemberProjectDetailPage({ project, onBack, isAdmin, onProjectChange }: 
       <ProjectSummaryTiles counts={project} />
       <section className={`project-identity${isAdmin ? " admin-project-identity" : ""}`} id="overview">
         {cover}
-        <div>
-          {title}
+        <div className="project-copy-panel">
           {descriptionContent}
+          <div className="project-classification" aria-label="Project classification">
+            {[project.industry, project.category, project.subCategory].filter(Boolean).map((value, index) => <span className="project-classification-segment" key={value}>{index > 0 && <span className="project-classification-divider" aria-hidden="true">/</span>}<strong>{value}</strong></span>)}
+          </div>
           {adminMessage && (
             <small className="admin-edit-message" role="status">
               {adminMessage}
@@ -5194,6 +5146,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
   const [draft, setDraft] = useState<AdminProjectDetail | null>(null);
   const [editingPart, setEditingPart] = useState<"title" | "description" | "image" | null>(null);
   const [editingClassification, setEditingClassification] = useState<"industry" | "category" | "sub_category" | null>(null);
+  const [savedField, setSavedField] = useState<"description" | "industry" | "category" | "sub_category" | null>(null);
   const [pitchSection, setPitchSection] = useState("Timeline");
   const [milestoneEdit, setMilestoneEdit] = useState<Milestone | null>(null);
   const [milestoneEditAnchor, setMilestoneEditAnchor] = useState<string | null>(null);
@@ -5248,6 +5201,10 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       setProject(normalized);
       onProjectSaved?.(normalized);
       setEditingPart(null);
+      if (field === "description") {
+        setSavedField("description");
+        window.setTimeout(() => setSavedField((current) => current === "description" ? null : current), 1000);
+      }
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : `Could not save the project ${field}.`);
@@ -5381,6 +5338,8 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       setProject(next);
       onProjectSaved?.(next);
       setEditingClassification(null);
+      setSavedField(field);
+      window.setTimeout(() => setSavedField((current) => current === field ? null : current), 1000);
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the project classification.");
@@ -5487,57 +5446,20 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                 </div>
               )}
             </div>
-            <div>
-              {editingPart === "title" ? (
-                <div className="admin-inline-editor admin-title-inline-editor">
-                  <input
-                    autoFocus
-                    aria-label="Project title"
-                    maxLength={PROJECT_TITLE_MAX}
-                    value={draft.name}
-                    onBlur={() => {
-                      setDraft({ ...draft, name: project.name });
-                      setEditingPart(null);
-                    }}
-                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void saveOverview("title");
-                      }
-                      if (event.key === "Escape") {
-                        setDraft({ ...draft, name: project.name });
-                        setEditingPart(null);
-                      }
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="admin-hover-edit admin-title-edit">
-                  <h1 className="admin-hover-content">{draft.name || "Project Title"}</h1>
-                  <div className="admin-hover-actions">
-                    <button type="button" onClick={() => setEditingPart("title")}>
-                      <Pencil /> Edit
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div className="project-copy-panel">
               {editingPart === "description" ? (
-                <div className="admin-inline-editor admin-description-inline-editor">
+                <div className="admin-inline-editor admin-description-inline-editor project-description-editor">
                   <textarea
                     autoFocus
                     aria-label="Project description"
                     maxLength={PROJECT_DESCRIPTION_MAX}
                     value={draft.description}
-                    onBlur={() => {
-                      setDraft({ ...draft, description: project.description });
-                      setEditingPart(null);
-                    }}
+                    onBlur={() => void saveOverview("description")}
                     onChange={(event) => setDraft({ ...draft, description: event.target.value })}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" && !event.shiftKey) {
                         event.preventDefault();
-                        void saveOverview("description");
+                        event.currentTarget.blur();
                       }
                       if (event.key === "Escape") {
                         setDraft({ ...draft, description: project.description });
@@ -5547,14 +5469,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                   />
                 </div>
               ) : (
-                <div className="admin-hover-edit admin-description-edit">
-                  <p className="admin-hover-content">{draft.description || "Project Description"}</p>
-                  <div className="admin-hover-actions">
-                    <button type="button" onClick={() => setEditingPart("description")}>
-                      <Pencil /> Edit
-                    </button>
-                  </div>
-                </div>
+                <button className={`project-description-trigger${savedField === "description" ? " project-field-saved" : ""}`} type="button" onClick={() => setEditingPart("description")}>{draft.description || "Project Description"}</button>
               )}
               <div className="project-classification" aria-label="Project classification">
                 {(
@@ -5572,15 +5487,12 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                         aria-label={placeholder}
                         maxLength={80}
                         value={draft[field]}
-                        onBlur={() => {
-                          setDraft({ ...draft, [field]: project[field] });
-                          setEditingClassification(null);
-                        }}
+                        onBlur={() => void saveClassification(field)}
                         onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault();
-                            void saveClassification(field);
+                            event.currentTarget.blur();
                           }
                           if (event.key === "Escape") {
                             setDraft({ ...draft, [field]: project[field] });
@@ -5589,9 +5501,8 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                         }}
                       />
                     ) : (
-                      <button className="project-classification-field admin-hover-edit" type="button" onClick={() => setEditingClassification(field)}>
-                        <strong className="admin-hover-content">{draft[field] || placeholder}</strong>
-                        <span className="admin-hover-actions" aria-hidden="true"><Pencil /> Edit</span>
+                      <button className={`project-classification-field${savedField === field ? " project-field-saved" : ""}`} type="button" onClick={() => setEditingClassification(field)}>
+                        <strong>{draft[field] || placeholder}</strong>
                       </button>
                     )}
                   </span>
