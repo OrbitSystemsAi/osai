@@ -946,3 +946,47 @@ body.modal-open { overflow:hidden; }
   .prospect-pipeline-body .prospect-summary-grid,
   .prospect-network-body .prospect-summary-grid { left:auto; width:auto; }
 }
+
+/* The authenticated page frame is a hard boundary: wide data scrolls inside it. */
+.member-content {
+  overflow-x:hidden;
+}
+.member-content > *,
+.member-content > * > * {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.prospect-directory-body,
+.prospect-pipeline-body,
+.prospect-network-body,
+.prospect-directory-body.is-date-expanded,
+.prospect-directory-body.is-score-expanded,
+.prospect-directory-body.is-score-expanded.is-date-expanded {
+  width:100%;
+  padding-right:0;
+  box-sizing:border-box;
+}
+.prospect-directory-actions,
+.prospect-summary-grid,
+.prospect-pipeline-body .prospect-summary-grid,
+.prospect-network-body .prospect-summary-grid {
+  position:static;
+  left:auto;
+  width:100%;
+  max-width:100%;
+}
+.prospect-directory-list,
+.prospect-pipeline-body .prospect-pipeline,
+.prospect-team-list,
+.prospect-network-list,
+.prospect-task-list,
+.prospect-calendar-grid {
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+}
+.prospect-pipeline-body .prospect-pipeline {
+  grid-template-columns:repeat(6,minmax(180px,1fr));
+}
