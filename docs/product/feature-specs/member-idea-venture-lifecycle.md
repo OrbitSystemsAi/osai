@@ -45,6 +45,7 @@ The project does not need to be complete before participation or investment-read
 - A member owner requests public visibility; the request never publishes content by itself.
 - An administrator may approve or decline the request. The decision and actor are audited.
 - Administrators can see all ideas and governance requests.
+- In the administrator workspace, **My Ideas** contains only administrator-owned ideas; member-owned ideas appear under **Public Ideas** regardless of their approval state so administrators can oversee them without being represented as their owner.
 - API authorization is authoritative; navigation and hidden controls are not access controls.
 
 ## Team and participation

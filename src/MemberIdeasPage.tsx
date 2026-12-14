@@ -9,6 +9,7 @@ type IdeaListItem = {
   id: string; owner_auth_user_id: string; owner_name: string; title: string; brief: string; description: string;
   lifecycle_stage: "idea" | "project"; project_name?: string; visibility: string; partnership_status: "closed" | "open";
   investment_readiness: string; investment_path: string; accepts_nonbinding_interest: boolean; can_edit: boolean;
+  is_owner: boolean;
   team_members: number; pending_requests: number; updated_at: string;
 };
 type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; request_type: IdeaRequestType; status: string; requester_name?: string; request_note: string; created_at: string };
@@ -40,8 +41,10 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   }, []);
   useEffect(() => { void load(); }, [load]);
   if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} onBack={() => { setSelectedId(""); void load(); }} />;
-  const visible = ideas.filter((idea) => mode === "public" ? idea.visibility === "public" : mode === "mine" ? (role === "admin" ? true : idea.can_edit) : false);
-  const summary = { total: ideas.length, mine: ideas.filter((idea) => idea.can_edit).length, public: ideas.filter((idea) => idea.visibility === "public").length, partners: ideas.filter((idea) => idea.partnership_status === "open").length, ready: ideas.filter((idea) => idea.investment_readiness === "ready").length };
+  const visible = ideas.filter((idea) => mode === "public"
+    ? (role === "admin" ? !idea.is_owner : idea.visibility === "public")
+    : mode === "mine" ? idea.is_owner : false);
+  const summary = { total: ideas.length, mine: ideas.filter((idea) => idea.is_owner).length, public: ideas.filter((idea) => idea.visibility === "public").length, partners: ideas.filter((idea) => idea.partnership_status === "open").length, ready: ideas.filter((idea) => idea.investment_readiness === "ready").length };
   const createIdea = async () => {
     const title = window.prompt("Idea name");
     if (!title?.trim()) return;

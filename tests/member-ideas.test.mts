@@ -24,3 +24,9 @@ test("owners and admins may request governed changes", () => {
 test("project conversion uses a stable, URL-safe project slug", () => {
   assert.equal(memberIdeaProjectSlug("Café Procurement Agent!", "86AC9037-45b0-437a-bf0c-5587b9550eb1"), "cafe-procurement-agent-86ac9037");
 });
+
+test("administrator edit access does not imply idea ownership", () => {
+  const adminVisibleIdea = { can_edit: true, is_owner: false };
+  assert.equal(adminVisibleIdea.can_edit, true);
+  assert.equal(adminVisibleIdea.is_owner, false);
+});

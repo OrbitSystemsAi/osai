@@ -11,6 +11,7 @@ async function loadIdea(id: string, authUserId: string, isAdmin: boolean) {
   const rows = await db()`
     SELECT idea.*, owner.display_name AS owner_name, project.name AS project_name,
       (${isAdmin} OR idea.owner_auth_user_id = ${authUserId}) AS can_edit,
+      (idea.owner_auth_user_id = ${authUserId}) AS is_owner,
       coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id', member.id, 'authUserId', member.auth_user_id, 'name', profile.display_name,
         'teamRole', member.team_role, 'decisionAuthority', member.decision_authority,

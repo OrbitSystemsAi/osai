@@ -16,6 +16,7 @@ export async function GET(request: Request) {
         idea.investment_readiness, idea.investment_path, idea.accepts_nonbinding_interest,
         idea.created_at, idea.updated_at,
         (${profile.role === 'admin'} OR idea.owner_auth_user_id = ${profile.authUserId}) AS can_edit,
+        (idea.owner_auth_user_id = ${profile.authUserId}) AS is_owner,
         coalesce((SELECT count(*)::int FROM venture_team_members member
           JOIN venture_teams team ON team.id = member.team_id
           WHERE team.member_idea_id = idea.id), 0) AS team_members,
