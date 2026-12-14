@@ -4679,6 +4679,7 @@ function initialProjectTimeline(createdAt?: string): Milestone[] {
 /* Uploaded project-story images are data URLs until object storage is introduced. */
 /* eslint-disable @next/next/no-img-element */
 type StorySection = "Problem" | "Solution" | "Competition" | "Market" | "Business Model";
+type ProjectAnalyticsField = "user_goal" | "cost_budget" | "cost_actual" | "adoption_rate" | "forecast_penetration" | "ai_assisted_estimate_hours";
 
 function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySection; blocks: StoryBlock[]; onSave: (blocks: StoryBlock[]) => Promise<void> }) {
   const sectionKey = section.toLowerCase().replaceAll(" ", "-");
@@ -4712,6 +4713,7 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
   const [editingIntro, setEditingIntro] = useState<"title" | "description" | null>(null);
   const [introTitle, setIntroTitle] = useState(defaultTitle);
   const [introDescription, setIntroDescription] = useState(defaultDescription);
+  const [savedItem, setSavedItem] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   useEffect(() => setContent(blocks), [blocks]);
   useEffect(() => {
@@ -4727,20 +4729,26 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
     while (content.some((block) => block.id === `${sectionKey}-${type}-${index}`)) index += 1;
     return `${sectionKey}-${type}-${index}`;
   };
-  const commit = async (next: StoryBlock[]) => {
+  const commit = async (next: StoryBlock[], savedKey?: string) => {
     setContent(next);
     setMessage("Saving…");
     try {
       await onSave(next);
       setMessage("");
+      if (savedKey) {
+        setSavedItem(savedKey);
+        window.setTimeout(() => setSavedItem((current) => current === savedKey ? null : current), 1000);
+      }
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : `Could not save the ${section} page.`);
+      return false;
     }
   };
-  const saveIntro = async () => {
+  const saveIntro = async (field: "title" | "description") => {
     const titleId = `${sectionKey}-title`;
     const descriptionId = `${sectionKey}-description`;
-    await commit([
+    const saved = await commit([
       {
         id: titleId,
         rowId: titleId,
@@ -4753,8 +4761,8 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
         type: "paragraph",
         text: introDescription.trim() || defaultDescription,
       },
-    ]);
-    setEditingIntro(null);
+    ], `intro-${field}`);
+    if (saved) setEditingIntro(null);
   };
   const textBlock = (type: Exclude<StoryBlock["type"], "image">, rowId?: string): StoryBlock => {
     const labels: Record<Exclude<StoryBlock["type"], "image">, string> = {
@@ -4840,6 +4848,15 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
     await commit(next);
   };
   const update = (id: string, changes: Partial<StoryBlock>) => setContent((current) => current.map((block) => (block.id === id ? { ...block, ...changes } : block)));
+  const cancelBlockEdit = (id: string) => {
+    const original = blocks.find((block) => block.id === id);
+    setContent((current) => original ? current.map((block) => block.id === id ? original : block) : current.filter((block) => block.id !== id));
+    setEditingId(null);
+  };
+  const saveBlockEdit = async (id: string) => {
+    const saved = await commit(content, id);
+    if (saved) setEditingId(null);
+  };
   const rowKey = (block: StoryBlock) => block.rowId || block.id;
   const rows = content.reduce<StoryBlock[][]>((result, block) => {
     const current = result[result.length - 1];
@@ -5014,55 +5031,37 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
       </figure>
     );
   const renderBlock = (block: StoryBlock) => (
-    <div className={`problem-block problem-block-${block.type}${block.id === pageTitleBlockId ? " problem-block-story-title" : ""}`} key={block.id}>
+    <div className={`problem-block problem-block-${block.type}${block.id === pageTitleBlockId ? " problem-block-story-title" : ""}${savedItem === block.id ? " project-field-saved" : ""}`} key={block.id}>
       {sideTools(block, "left")}
       {sideTools(block, "right")}
       {editingId === block.id ? (
-        <div className="problem-block-editor">
+        <div className="problem-block-editor" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) void saveBlockEdit(block.id); }}>
           {block.type === "image" ? (
             <>
               <img src={block.imageUrl} alt="" />
               <label>
                 Alternative text
-                <input maxLength={160} value={block.alt || ""} onChange={(event) => update(block.id, { alt: event.target.value })} />
+                <input maxLength={160} value={block.alt || ""} onChange={(event) => update(block.id, { alt: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") cancelBlockEdit(block.id); }} />
               </label>
               <label>
                 Caption
-                <input maxLength={240} value={block.caption || ""} onChange={(event) => update(block.id, { caption: event.target.value })} />
+                <input maxLength={240} value={block.caption || ""} onChange={(event) => update(block.id, { caption: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") cancelBlockEdit(block.id); }} />
               </label>
             </>
           ) : (
             <label>
               {block.type === "heading" ? "Heading" : block.type === "statistic" ? "Statistic" : block.type === "list" ? "List items" : block.type === "quote" ? "Quote" : "Paragraph"}
-              {block.type === "heading" || block.type === "statistic" ? <input maxLength={120} value={block.text || ""} onChange={(event) => update(block.id, { text: event.target.value })} /> : <textarea maxLength={block.type === "paragraph" ? 3000 : 1200} value={block.text || ""} onChange={(event) => update(block.id, { text: event.target.value })} />}
+              {block.type === "heading" || block.type === "statistic" ? <input autoFocus maxLength={120} value={block.text || ""} onChange={(event) => update(block.id, { text: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") cancelBlockEdit(block.id); }} /> : <textarea autoFocus maxLength={block.type === "paragraph" ? 3000 : 1200} value={block.text || ""} onChange={(event) => update(block.id, { text: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.blur(); } if (event.key === "Escape") cancelBlockEdit(block.id); }} />}
             </label>
           )}
           <div>
-            <button
-              type="button"
-              onClick={() => {
-                void commit(content);
-                setEditingId(null);
-              }}
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContent(blocks);
-                setEditingId(null);
-              }}
-            >
-              Cancel
-            </button>
             <button type="button" className="problem-delete" onClick={() => remove(block.id)}>
               Delete
             </button>
           </div>
         </div>
       ) : (
-        <div className="problem-block-display admin-hover-edit">
+        <div className="problem-block-display admin-hover-edit" role="button" tabIndex={0} onClick={() => setEditingId(block.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setEditingId(block.id); } }}>
           <div className="admin-hover-content">{renderBlockContent(block)}</div>
           <div className="admin-hover-actions">
             <button type="button" onClick={() => setEditingId(block.id)}>
@@ -5078,19 +5077,11 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
       {content.length === 0 ? (
         <div className="problem-intro">
           {editingIntro === "title" ? (
-            <div className="problem-intro-editor problem-intro-title-editor">
-              <input aria-label={`${section} title`} maxLength={120} value={introTitle} onChange={(event) => setIntroTitle(event.target.value)} />
-              <div>
-                <button type="button" onClick={() => void saveIntro()}>
-                  Save
-                </button>
-                <button type="button" onClick={() => setEditingIntro(null)}>
-                  Cancel
-                </button>
-              </div>
+            <div className="problem-intro-editor problem-intro-title-editor" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) void saveIntro("title"); }}>
+              <input autoFocus aria-label={`${section} title`} maxLength={120} value={introTitle} onChange={(event) => setIntroTitle(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setIntroTitle(defaultTitle); setEditingIntro(null); } }} />
             </div>
           ) : (
-            <section className="problem-intro-module problem-intro-title admin-hover-edit">
+            <section className={`problem-intro-module problem-intro-title admin-hover-edit${savedItem === "intro-title" ? " project-field-saved" : ""}`} role="button" tabIndex={0} onClick={() => setEditingIntro("title")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setEditingIntro("title"); } }}>
               <strong className="admin-hover-content">{introTitle}</strong>
               <div className="admin-hover-actions">
                 <button type="button" onClick={() => setEditingIntro("title")}>
@@ -5100,19 +5091,11 @@ function ProjectStoryPageEditor({ section, blocks, onSave }: { section: StorySec
             </section>
           )}
           {editingIntro === "description" ? (
-            <div className="problem-intro-editor problem-intro-description-editor">
-              <textarea aria-label={`${section} description`} maxLength={3000} value={introDescription} onChange={(event) => setIntroDescription(event.target.value)} />
-              <div>
-                <button type="button" onClick={() => void saveIntro()}>
-                  Save
-                </button>
-                <button type="button" onClick={() => setEditingIntro(null)}>
-                  Cancel
-                </button>
-              </div>
+            <div className="problem-intro-editor problem-intro-description-editor" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) void saveIntro("description"); }}>
+              <textarea autoFocus aria-label={`${section} description`} maxLength={3000} value={introDescription} onChange={(event) => setIntroDescription(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.blur(); } if (event.key === "Escape") { setIntroDescription(defaultDescription); setEditingIntro(null); } }} />
             </div>
           ) : (
-            <section className="problem-intro-module problem-intro-description admin-hover-edit">
+            <section className={`problem-intro-module problem-intro-description admin-hover-edit${savedItem === "intro-description" ? " project-field-saved" : ""}`} role="button" tabIndex={0} onClick={() => setEditingIntro("description")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setEditingIntro("description"); } }}>
               <p className="admin-hover-content">{introDescription}</p>
               <div className="admin-hover-actions">
                 <button type="button" onClick={() => setEditingIntro("description")}>
@@ -5150,6 +5133,9 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
   const [pitchSection, setPitchSection] = useState("Timeline");
   const [milestoneEdit, setMilestoneEdit] = useState<Milestone | null>(null);
   const [milestoneEditAnchor, setMilestoneEditAnchor] = useState<string | null>(null);
+  const [savedMilestoneId, setSavedMilestoneId] = useState<string | null>(null);
+  const [editingAnalyticsField, setEditingAnalyticsField] = useState<ProjectAnalyticsField | null>(null);
+  const [savedAnalyticsField, setSavedAnalyticsField] = useState<ProjectAnalyticsField | null>(null);
   const [message, setMessage] = useState("Loading project…");
   useEffect(() => {
     let active = true;
@@ -5239,7 +5225,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       setMessage(error instanceof Error ? error.message : "Could not save the project image.");
     }
   };
-  const saveTimeline = async (milestones: Milestone[]) => {
+  const saveTimeline = async (milestones: Milestone[], savedId?: string) => {
     try {
       const ordered = [...milestones].sort((a, b) => a.date.localeCompare(b.date));
       const next = { ...draft, milestones: ordered };
@@ -5262,6 +5248,10 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       });
       setProject(next);
       onProjectSaved?.(next);
+      if (savedId) {
+        setSavedMilestoneId(savedId);
+        window.setTimeout(() => setSavedMilestoneId((current) => current === savedId ? null : current), 1000);
+      }
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the project timeline.");
@@ -5289,7 +5279,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
     setProject(next);
     onProjectSaved?.(next);
   };
-  const saveAnalytics = async () => {
+  const saveAnalytics = async (field: ProjectAnalyticsField) => {
     try {
       setMessage("Saving…");
       await adminRequest(`/api/admin/projects/${projectId}`, {
@@ -5310,6 +5300,9 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       });
       setProject(draft);
       onProjectSaved?.(draft);
+      setEditingAnalyticsField(null);
+      setSavedAnalyticsField(field);
+      window.setTimeout(() => setSavedAnalyticsField((current) => current === field ? null : current), 1000);
       setMessage("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save project analytics.");
@@ -5393,6 +5386,29 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
       },
       current.id,
     );
+  };
+  const saveMilestoneEditor = () => {
+    if (!milestoneEdit) return;
+    const exists = timeline.some((item) => item.id === milestoneEdit.id);
+    void saveTimeline(exists ? timeline.map((item) => item.id === milestoneEdit.id ? milestoneEdit : item) : [...timeline, milestoneEdit], milestoneEdit.id);
+    setMilestoneEdit(null);
+    setMilestoneEditAnchor(null);
+  };
+  const cancelAnalyticsEdit = (field: ProjectAnalyticsField) => {
+    setDraft({ ...draft, [field]: project[field] });
+    setEditingAnalyticsField(null);
+  };
+  const analyticsFields: { field: ProjectAnalyticsField; label: string; min: number; max?: number; step: number; note?: string }[] = [
+    { field: "user_goal", label: "User goal", min: 0, step: 1 },
+    { field: "cost_budget", label: "Cost budget", min: 0, step: 0.01 },
+    { field: "cost_actual", label: "Cost actual", min: 0, step: 0.01 },
+    { field: "adoption_rate", label: "Adoption rate (%)", min: 0, max: 100, step: 0.01 },
+    { field: "forecast_penetration", label: "Forecast penetration (%)", min: 0, max: 100, step: 0.01 },
+    { field: "ai_assisted_estimate_hours", label: "ai-assisted estimated hours", min: 0, step: 0.25, note: "Admin only · multiplied by 4" },
+  ];
+  const updateAnalyticsField = (field: ProjectAnalyticsField, value: number, min: number, max?: number) => {
+    const bounded = Math.max(min, max === undefined ? value : Math.min(max, value));
+    setDraft({ ...draft, [field]: bounded });
   };
   return (
     <>
@@ -5522,7 +5538,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
               <div className="control-panel-timeline-scroll">
                 <div className="control-panel-timeline">
                   {timeline.map((milestone, index) => (
-                    <article key={milestone.id}>
+                    <article className={savedMilestoneId === milestone.id ? "project-field-saved" : undefined} key={milestone.id}>
                       <button type="button" className={`timeline-point timeline-point-${milestone.status}`} aria-label={`Edit ${milestone.name}`} onClick={() => openMilestoneEditor(milestone)}>
                         {milestone.status === "completed" ? <Check /> : <span />}
                       </button>
@@ -5531,7 +5547,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                           +
                         </button>
                       )}
-                      <div className="timeline-goal-title admin-hover-edit">
+                      <div className="timeline-goal-title admin-hover-edit" role="button" tabIndex={0} onClick={() => openMilestoneEditor(milestone)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openMilestoneEditor(milestone); } }}>
                         <strong className="admin-hover-content">{milestone.name}</strong>
                         <div className="admin-hover-actions">
                           <button type="button" onClick={() => openMilestoneEditor(milestone)}>
@@ -5548,7 +5564,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                       </time>
                       <span className={`timeline-status timeline-status-${milestone.status}`}>{milestone.status.replace("_", " ")}</span>
                       {milestoneEdit && (milestoneEdit.id === milestone.id || milestoneEditAnchor === milestone.id) && (
-                        <div className="timeline-edit-popup">
+                        <div className="timeline-edit-popup" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) saveMilestoneEditor(); }}>
                           <label>
                             Goal Title
                             <input
@@ -5560,6 +5576,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                                   name: event.target.value,
                                 })
                               }
+                              onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setMilestoneEdit(null); setMilestoneEditAnchor(null); } }}
                             />
                           </label>
                           <label>
@@ -5573,6 +5590,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                                   date: event.target.value,
                                 })
                               }
+                              onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setMilestoneEdit(null); setMilestoneEditAnchor(null); } }}
                             />
                           </label>
                           <label>
@@ -5585,6 +5603,7 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                                   status: event.target.value as Milestone["status"],
                                 })
                               }
+                              onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setMilestoneEdit(null); setMilestoneEditAnchor(null); } }}
                             >
                               <option value="planned">Planned</option>
                               <option value="in_progress">In Progress</option>
@@ -5592,26 +5611,6 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                             </select>
                           </label>
                           <div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const exists = timeline.some((item) => item.id === milestoneEdit.id);
-                                void saveTimeline(exists ? timeline.map((item) => (item.id === milestoneEdit.id ? milestoneEdit : item)) : [...timeline, milestoneEdit]);
-                                setMilestoneEdit(null);
-                                setMilestoneEditAnchor(null);
-                              }}
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMilestoneEdit(null);
-                                setMilestoneEditAnchor(null);
-                              }}
-                            >
-                              Cancel
-                            </button>
                             <button
                               type="button"
                               className="timeline-delete-action"
@@ -5632,20 +5631,24 @@ function AdminProjectDetailPage({ projectId, onBack, onProjectSaved }: { project
                 </div>
               </div>
             ) : pitchSection === "Traction" ? (
-              <form className="project-analytics-editor" onSubmit={(event) => { event.preventDefault(); void saveAnalytics(); }}>
+              <section className="project-analytics-editor">
                 <header><h2>Dashboard Analytics</h2><p>The ai-assisted estimate is admin-only. Members with approved project access see only the calculated billable hours.</p></header>
                 <div>
                   <label>Approved users<strong>{draft.user_actual}</strong><small>Derived from active project memberships</small></label>
-                  <label>User goal<input type="number" min="0" step="1" value={draft.user_goal} onChange={(event) => setDraft({ ...draft, user_goal: Math.max(0, Number(event.target.value)) })} /></label>
-                  <label>Cost budget<input type="number" min="0" step="0.01" value={draft.cost_budget} onChange={(event) => setDraft({ ...draft, cost_budget: Math.max(0, Number(event.target.value)) })} /></label>
-                  <label>Cost actual<input type="number" min="0" step="0.01" value={draft.cost_actual} onChange={(event) => setDraft({ ...draft, cost_actual: Math.max(0, Number(event.target.value)) })} /></label>
-                  <label>Adoption rate (%)<input type="number" min="0" max="100" step="0.01" value={draft.adoption_rate} onChange={(event) => setDraft({ ...draft, adoption_rate: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
-                  <label>Forecast penetration (%)<input type="number" min="0" max="100" step="0.01" value={draft.forecast_penetration} onChange={(event) => setDraft({ ...draft, forecast_penetration: Math.min(100, Math.max(0, Number(event.target.value))) })} /></label>
-                  <label>ai-assisted estimated hours<input type="number" min="0" step="0.25" value={draft.ai_assisted_estimate_hours} onChange={(event) => setDraft({ ...draft, ai_assisted_estimate_hours: Math.max(0, Number(event.target.value)) })} /><small>Admin only · multiplied by 4</small></label>
+                  {analyticsFields.map(({ field, label, min, max, step, note }) => (
+                    <label className={savedAnalyticsField === field ? "project-field-saved" : undefined} key={field}>
+                      {label}
+                      {editingAnalyticsField === field ? (
+                        <input autoFocus type="number" min={min} max={max} step={step} value={draft[field]} onBlur={() => void saveAnalytics(field)} onChange={(event) => updateAnalyticsField(field, Number(event.target.value), min, max)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") cancelAnalyticsEdit(field); }} />
+                      ) : (
+                        <button className="project-analytics-field" type="button" onClick={() => setEditingAnalyticsField(field)}>{draft[field].toLocaleString("en-US", { maximumFractionDigits: 2 })}</button>
+                      )}
+                      {note && <small>{note}</small>}
+                    </label>
+                  ))}
                   <label>Billable hours<strong>{(draft.ai_assisted_estimate_hours * 4).toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong><small>Member-visible calculated result</small></label>
                 </div>
-                <button type="submit">Save Analytics</button>
-              </form>
+              </section>
             ) : pitchSection === "Problem" ? (
               <ProjectStoryPageEditor section="Problem" blocks={draft.problem_content} onSave={(content) => saveStoryContent("problem_content", content)} />
             ) : pitchSection === "Solution" ? (

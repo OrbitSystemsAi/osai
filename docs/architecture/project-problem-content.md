@@ -15,8 +15,12 @@ Text blocks retain plain text only. Image blocks retain the image source, altern
 - Add blocks at the beginning, end, or between existing blocks.
 - Edit, reorder, and remove individual blocks.
 - Add images at the exact narrative position where they are needed.
-- Save the complete ordered document through the administrator-only project dashboard mutation.
+- Edit existing content by selecting the rendered field. Text inputs save on Enter or when focus leaves the editor; multiline inputs save on Enter while Shift+Enter inserts a line break; Escape cancels and restores the persisted value.
+- Use the shared light-gray hover treatment and one-second green saved confirmation. Story pages do not show separate Save or Cancel buttons; Delete remains an explicit action.
+- Save the complete ordered document through the administrator-only project dashboard mutation after each field-level edit.
 - Record the mutation through the existing `project.dashboard_updated` audit event.
+
+Timeline milestone fields and Traction analytics use this same field-level interaction. Team, Invest, and Access remain read-only until their approved persisted data models and authorization-specific workflows are implemented; the editing convention does not create or bypass those product and legal decisions.
 
 ## Access and validation
 
