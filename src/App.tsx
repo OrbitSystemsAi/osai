@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, Lightbulb, LockKeyhole, Mail, Menu, Activity, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, Lightbulb, LockKeyhole, Mail, Menu, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
 import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
@@ -32,9 +32,8 @@ type MemberNavItem = {
   count?: number;
 };
 const memberNav: MemberNavItem[] = [
-  { slug: "pulse", label: "Pulse", icon: Activity },
-  { slug: "projects", label: "Projects", icon: FolderKanban },
   { slug: "ideas", label: "Ideas", icon: Lightbulb },
+  { slug: "projects", label: "Projects", icon: FolderKanban },
   { slug: "teams", label: "Teams", icon: Users },
   { slug: "legal", label: "Legal", icon: FileCheck2 },
   { slug: "beta-programs", label: "Beta Programs", icon: FlaskConical },
@@ -6388,8 +6387,9 @@ function MemberHub() {
   const { signOut } = useClerk();
   const locationFromPath = () => {
     const segments = window.location.pathname.split("/").filter(Boolean);
+    const requestedPage = segments[1] === "pulse" && segments[2] === "editor" ? "pulse-editor" : segments[1] || "dashboard";
     return {
-      page: segments[1] === "pulse" && segments[2] === "editor" ? "pulse-editor" : segments[1] === "admin-prospects" && segments[2] ? "admin-prospect-detail" : segments[1] === "admin-teams" && segments[2] ? "admin-team-detail" : segments[1] === "teams" && segments[2] ? "team-detail" : segments[1] || "dashboard",
+      page: ["pulse", "pulse-editor"].includes(requestedPage) ? "ideas" : segments[1] === "admin-prospects" && segments[2] ? "admin-prospect-detail" : segments[1] === "admin-teams" && segments[2] ? "admin-team-detail" : segments[1] === "teams" && segments[2] ? "team-detail" : requestedPage,
       prospectId: segments[1] === "admin-prospects" ? segments[2] || "" : "",
       teamId: ["admin-teams", "teams"].includes(segments[1] || "") ? segments[2] || "" : "",
     };
@@ -6402,6 +6402,7 @@ function MemberHub() {
   const [identity, setIdentity] = useState<MemberIdentity>(() => identityFromUser());
   const [role, setRole] = useState<AccountRole>("client");
   useEffect(() => {
+    if (window.location.pathname === "/member/pulse" || window.location.pathname === "/member/pulse/editor") window.history.replaceState({}, "", "/member/ideas");
     const onPop = () => {
       const location = locationFromPath();
       setPage(location.page);
@@ -6486,14 +6487,14 @@ function MemberHub() {
   const adminPrimaryNav = memberNav.filter(({ slug }) => !["legal", "beta-programs"].includes(slug));
   const visibleNav = role === "admin"
     ? [
-        ...adminPrimaryNav.filter(({ slug }) => slug === "pulse"),
+        ...adminPrimaryNav.filter(({ slug }) => slug === "ideas"),
         ...adminAudienceNav,
         ...adminPrimaryNav.filter(({ slug }) => slug === "projects"),
         adminToolsNavItem,
-        ...adminPrimaryNav.filter(({ slug }) => !["pulse", "projects"].includes(slug)),
+        ...adminPrimaryNav.filter(({ slug }) => !["ideas", "projects"].includes(slug)),
         ...sidebarUtilityNav.filter(({ slug }) => slug !== "profile"),
       ]
-    : [...memberNav.filter(({ slug }) => role === "member" || slug !== "ideas"), ...sidebarUtilityNav];
+    : [...memberNav, ...sidebarUtilityNav];
   const isAdminPage = role === "admin" && adminNav.some(({ slug }) => slug === page);
   const adminPageTitle = page === "admin-profile" ? "Profile & Security" : adminNav.find(({ slug }) => slug === page)?.label || "Admin";
   const isDashboard = page === "dashboard";

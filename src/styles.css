@@ -1102,6 +1102,7 @@ body.modal-open { overflow:hidden; }
 /* Member-owned idea, venture, and investment-readiness lifecycle */
 .ideas-workspace,.idea-detail{padding:10px 0 64px;color:#0b1d33}
 .ideas-actions{display:flex;width:max-content;margin:-38px 0 18px}
+.ideas-actions-spacer{display:block;width:1px;min-height:36px}
 .idea-primary-action,.idea-back,.idea-save{display:inline-flex;align-items:center;gap:10px;border:1px solid #ff6700;background:#fff;color:#d95500;padding:16px 24px;font:700 15px/1 inherit;cursor:pointer}
 .idea-primary-action svg,.idea-back svg{width:18px;height:18px}
 .ideas-actions .idea-primary-action{min-height:36px;padding:0 14px;border:1px solid #ff7a00;border-radius:10px;color:#ff7a00;font:700 11px/1 Manrope,sans-serif}.ideas-actions .idea-primary-action:hover,.ideas-actions .idea-primary-action:focus-visible{background:#fff7f0;outline:0}.ideas-actions .idea-primary-action svg{width:14px;height:14px}

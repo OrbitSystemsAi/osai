@@ -221,7 +221,7 @@ The public logo and navigation remain fixed while a page scrolls. Desktop uses t
 
 ### Member navigation
 
-- Pulse
+- Ideas
 - Dashboard
 - Projects
 - Agreements

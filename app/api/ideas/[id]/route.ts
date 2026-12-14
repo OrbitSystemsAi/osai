@@ -10,12 +10,18 @@ const investmentPathValues = ['undecided', 'crowdfunding', 'accredited_vc', 'bot
 async function loadIdea(id: string, authUserId: string, isAdmin: boolean) {
   const rows = await db()`
     SELECT idea.*, owner.display_name AS owner_name, project.name AS project_name,
-      (${isAdmin} OR idea.owner_auth_user_id = ${authUserId}) AS can_edit,
-      (idea.owner_auth_user_id = ${authUserId}) AS is_owner,
+      (${isAdmin} OR idea.owner_auth_user_id = ${authUserId} OR EXISTS (
+        SELECT 1 FROM venture_teams owner_team JOIN venture_team_members owner_member ON owner_member.team_id = owner_team.id
+        WHERE owner_team.member_idea_id = idea.id AND owner_member.auth_user_id = ${authUserId} AND owner_member.team_role = 'primary_owner'
+      )) AS can_edit,
+      (idea.owner_auth_user_id = ${authUserId} OR EXISTS (
+        SELECT 1 FROM venture_teams owner_team JOIN venture_team_members owner_member ON owner_member.team_id = owner_team.id
+        WHERE owner_team.member_idea_id = idea.id AND owner_member.auth_user_id = ${authUserId} AND owner_member.team_role = 'primary_owner'
+      )) AS is_owner,
       EXISTS (SELECT 1 FROM venture_teams relationship_team
         JOIN venture_team_members relationship_member ON relationship_member.team_id = relationship_team.id
         WHERE relationship_team.member_idea_id = idea.id AND relationship_member.auth_user_id = ${authUserId}
-          AND idea.owner_auth_user_id <> ${authUserId}) AS is_partner,
+          AND relationship_member.team_role <> 'primary_owner' AND idea.owner_auth_user_id <> ${authUserId}) AS is_partner,
       EXISTS (SELECT 1 FROM member_idea_interest_expressions relationship_interest
         WHERE relationship_interest.idea_id = idea.id AND relationship_interest.requester_auth_user_id = ${authUserId}
           AND relationship_interest.status = 'active') AS is_investor,
@@ -55,7 +61,6 @@ async function loadIdea(id: string, authUserId: string, isAdmin: boolean) {
 export async function GET(request: Request, context: RouteContext<'/api/ideas/[id]'>) {
   try {
     const profile = await requireProfile(request)
-    if (profile.role === 'client') return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
     const { id } = await context.params
     if (!UUID.test(id)) return NextResponse.json({ error: 'INVALID_IDEA' }, { status: 400 })
     const idea = await loadIdea(id, profile.authUserId, profile.role === 'admin')
