@@ -4,7 +4,7 @@ import { db } from '../../../../../src/server/database'
 import { normalizeProspectContactRecord, normalizeUsPhone, normalizeWebsiteUrl } from '../../../../../src/lib/prospect-contact'
 import { parseProspectTools } from '../../../../../src/lib/tools'
 import { parseProspectScoreEntries } from '../../../../../src/lib/prospect-score-entries'
-import { legacyScoreEntries, parseProspectOpportunities } from '../../../../../src/lib/prospect-opportunities'
+import { legacyScoreEntries, normalizeProspectPipelineStage, parseProspectOpportunities } from '../../../../../src/lib/prospect-opportunities'
 import { parseProspectTeamFunction } from '../../../../../src/lib/prospect-team'
 import { getProspectTools, syncProspectTools } from '../../../../../src/server/prospect-tools'
 
@@ -61,6 +61,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       tiktokUrl?: string
       tools?: unknown
       stageOnly?: boolean
+      opportunityStageOnly?: boolean
+      opportunityId?: string
+      pipelineStage?: string
       status?: string
       engagementEntries?: unknown
       ideaEntries?: unknown
@@ -93,6 +96,37 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     const tools = parseProspectTools(body.tools)
     const status = body.status?.trim() || ''
+    if (body.opportunityStageOnly === true) {
+      const opportunityId = body.opportunityId?.trim() || ''
+      const pipelineStage = normalizeProspectPipelineStage(body.pipelineStage)
+      if (!opportunityId || opportunityId.length > 100 || pipelineStage === null) return NextResponse.json({ error: 'INVALID_OPPORTUNITY_STAGE' }, { status: 400 })
+      const sql = db()
+      const rows = await sql`
+        UPDATE prospects
+        SET opportunity_entries = (
+          SELECT jsonb_agg(
+            CASE
+              WHEN opportunity.value->>'id' = ${opportunityId} THEN opportunity.value || jsonb_build_object('pipelineStage', ${pipelineStage})
+              ELSE opportunity.value
+            END
+            ORDER BY opportunity.ordinality
+          )
+          FROM jsonb_array_elements(opportunity_entries) WITH ORDINALITY AS opportunity(value, ordinality)
+        ), updated_at = now()
+        WHERE id = ${id}::uuid
+          AND EXISTS (
+            SELECT 1 FROM jsonb_array_elements(opportunity_entries) AS opportunity(value)
+            WHERE opportunity.value->>'id' = ${opportunityId}
+          )
+        RETURNING id, opportunity_entries, updated_at
+      `
+      if (!rows.length) return NextResponse.json({ error: 'OPPORTUNITY_NOT_FOUND' }, { status: 404 })
+      await sql`
+        INSERT INTO audit_events (actor_auth_user_id, action, target_type, target_id, metadata)
+        VALUES (${actor.authUserId}, 'prospect.opportunity_stage_updated', 'prospect', ${id}, ${JSON.stringify({ opportunityId, pipelineStage })}::jsonb)
+      `
+      return NextResponse.json({ prospect: rows[0] })
+    }
     if (body.stageOnly === true) {
       if (!STATUSES.includes(status)) return NextResponse.json({ error: 'INVALID_PROSPECT_STAGE' }, { status: 400 })
       const sql = db()

@@ -3,8 +3,11 @@ import type { ProspectTeamFunction } from './prospect-team'
 
 export type ProspectEngagementEntry = ProspectScoreEntry & { date: string }
 
+export type ProspectPipelineStage = 'discovery' | 'qualification' | 'solution' | 'proposal' | 'negotiation' | 'closed'
+
 export type ProspectOpportunityEntry = {
   id: string
+  pipelineStage: ProspectPipelineStage
   ideaDate: string
   idea: string
   ideaDescription: string
@@ -26,6 +29,11 @@ export type ProspectOpportunityEntry = {
 const tones = new Set([-1, 0, 1])
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 const teamFunctions = new Set<ProspectTeamFunction>(['', 'internal_team', 'sales_affiliate', 'venture_partner', 'advisor', 'delivery_partner', 'other'])
+const pipelineStages = new Set<ProspectPipelineStage>(['discovery', 'qualification', 'solution', 'proposal', 'negotiation', 'closed'])
+
+export function normalizeProspectPipelineStage(value: unknown): ProspectPipelineStage | null {
+  return typeof value === 'string' && pipelineStages.has(value as ProspectPipelineStage) ? value as ProspectPipelineStage : null
+}
 
 export function parseProspectOpportunities(value: unknown): ProspectOpportunityEntry[] | null {
   if (!Array.isArray(value) || value.length > 200) return null
@@ -34,6 +42,7 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
     if (!item || typeof item !== 'object') return null
     const record = item as Record<string, unknown>
     const id = typeof record.id === 'string' ? record.id.trim() : ''
+    const pipelineStage = record.pipelineStage === undefined ? 'discovery' : normalizeProspectPipelineStage(record.pipelineStage)
     const ideaDate = typeof record.ideaDate === 'string' ? record.ideaDate.trim() : ''
     const idea = typeof record.idea === 'string' ? record.idea.trim() : ''
     const ideaDescription = typeof record.ideaDescription === 'string' ? record.ideaDescription.trim() : ''
@@ -49,7 +58,7 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
     const investmentCommittedDollars = Number(record.investmentCommittedDollars ?? 0)
     const investmentCommittedPercent = Number(record.investmentCommittedPercent ?? 0)
     const teamFunction = record.teamFunction === undefined || record.teamFunction === null ? '' : typeof record.teamFunction === 'string' && teamFunctions.has(record.teamFunction as ProspectTeamFunction) ? record.teamFunction as ProspectTeamFunction : null
-    if (!id || id.length > 100 || idea.length > 500 || ideaDescription.length > 4000 || project.length > 500 || initiated === null || teamFunction === null || investmentVisibility === null || !tones.has(tone) || !tones.has(projectTone) || (ideaDate && !datePattern.test(ideaDate)) || (projectDate && !datePattern.test(projectDate)) || (completedDate && !datePattern.test(completedDate)) || !Number.isInteger(investorWatching) || investorWatching < 0 || !Number.isInteger(investorCommitted) || investorCommitted < 0 || !Number.isFinite(investmentCommittedDollars) || investmentCommittedDollars < 0 || !Number.isFinite(investmentCommittedPercent) || investmentCommittedPercent < 0 || investmentCommittedPercent > 100) return null
+    if (!id || id.length > 100 || pipelineStage === null || idea.length > 500 || ideaDescription.length > 4000 || project.length > 500 || initiated === null || teamFunction === null || investmentVisibility === null || !tones.has(tone) || !tones.has(projectTone) || (ideaDate && !datePattern.test(ideaDate)) || (projectDate && !datePattern.test(projectDate)) || (completedDate && !datePattern.test(completedDate)) || !Number.isInteger(investorWatching) || investorWatching < 0 || !Number.isInteger(investorCommitted) || investorCommitted < 0 || !Number.isFinite(investmentCommittedDollars) || investmentCommittedDollars < 0 || !Number.isFinite(investmentCommittedPercent) || investmentCommittedPercent < 0 || investmentCommittedPercent > 100) return null
     if (!Array.isArray(record.engagements) || record.engagements.length > 200) return null
     const engagements: ProspectEngagementEntry[] = []
     for (const engagementItem of record.engagements) {
@@ -63,7 +72,7 @@ export function parseProspectOpportunities(value: unknown): ProspectOpportunityE
       if (!engagementId || engagementId.length > 100 || !label || label.length > 500 || !tones.has(engagementTone) || engagementInitiated === null || (date && !datePattern.test(date))) return null
       engagements.push({ id: engagementId, label, tone: engagementTone as -1 | 0 | 1, initiated: engagementInitiated, date })
     }
-    if (idea || project || engagements.length) opportunities.push({ id, ideaDate, idea, ideaDescription, initiated, tone: tone as -1 | 0 | 1, teamFunction, projectDate, completedDate, project, projectTone: projectTone as -1 | 0 | 1, investmentVisibility, investorWatching, investorCommitted, investmentCommittedDollars, investmentCommittedPercent, engagements })
+    if (idea || project || engagements.length) opportunities.push({ id, pipelineStage, ideaDate, idea, ideaDescription, initiated, tone: tone as -1 | 0 | 1, teamFunction, projectDate, completedDate, project, projectTone: projectTone as -1 | 0 | 1, investmentVisibility, investorWatching, investorCommitted, investmentCommittedDollars, investmentCommittedPercent, engagements })
   }
   return opportunities
 }

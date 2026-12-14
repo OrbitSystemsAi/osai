@@ -4,7 +4,7 @@ import test from 'node:test'
 import { legacyScoreEntries, opportunityToneAverage, opportunityWeight, parseProspectOpportunities, pipelineOpportunityLabel } from '../src/lib/prospect-opportunities.ts'
 
 const sample = [{
-  id: 'idea-1', ideaDate: '2026-12-01', idea: 'Automate intake', ideaDescription: 'Reduce manual intake work.', initiated: 'client', tone: 1, teamFunction: 'venture_partner',
+  id: 'idea-1', pipelineStage: 'qualification', ideaDate: '2026-12-01', idea: 'Automate intake', ideaDescription: 'Reduce manual intake work.', initiated: 'client', tone: 1, teamFunction: 'venture_partner',
   projectDate: '2026-12-10', completedDate: '', project: 'Intake Agent', projectTone: 0, investmentVisibility: 'private', investorWatching: 3, investorCommitted: 1, investmentCommittedDollars: 25000, investmentCommittedPercent: 10,
   engagements: [
     { id: 'engagement-1', label: 'Discovery call', date: '2026-12-11', initiated: 'client', tone: 1 },
@@ -16,6 +16,7 @@ test('parses dated engagements nested under an idea and project', () => {
   const parsed = parseProspectOpportunities(sample)
   assert.ok(parsed)
   assert.equal(parsed[0].engagements[0].date, '2026-12-11')
+  assert.equal(parsed[0].pipelineStage, 'qualification')
   assert.equal(parsed[0].ideaDate, '2026-12-01')
   assert.equal(parsed[0].projectDate, '2026-12-10')
   assert.equal(parsed[0].teamFunction, 'venture_partner')
@@ -74,13 +75,21 @@ test('keeps legacy opportunities valid with empty relationship metadata', () => 
   delete legacy[0].investorCommitted
   delete legacy[0].investmentCommittedDollars
   delete legacy[0].investmentCommittedPercent
+  delete legacy[0].pipelineStage
   const parsed = parseProspectOpportunities(legacy)
   assert.ok(parsed)
   assert.equal(parsed[0].ideaDate, '')
   assert.equal(parsed[0].projectDate, '')
   assert.equal(parsed[0].teamFunction, '')
   assert.equal(parsed[0].investmentVisibility, 'private')
+  assert.equal(parsed[0].pipelineStage, 'discovery')
   assert.equal(parsed[0].investorWatching, 0)
+})
+
+test('rejects an invalid opportunity pipeline stage', () => {
+  const malformed = structuredClone(sample)
+  malformed[0].pipelineStage = 'contacted'
+  assert.equal(parseProspectOpportunities(malformed), null)
 })
 
 test('rejects invalid internal investment indicators', () => {

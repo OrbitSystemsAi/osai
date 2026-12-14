@@ -22,6 +22,7 @@ Give OSai administrators a stage-based view of active ideas and projects so oppo
 
 - The Pipeline contains only idea or project opportunities.
 - A contact with multiple ideas or projects produces a separate Pipeline Opportunity Card for each opportunity.
+- Each opportunity owns its Pipeline stage. Moving one card must never move another idea or project belonging to the same contact.
 - When an opportunity has an assigned main-level project, the card presents the project context; otherwise it presents the idea context.
 - The stage count and Pipeline Summary Tiles count opportunity records, not unique contacts.
 
@@ -32,6 +33,7 @@ Give OSai administrators a stage-based view of active ideas and projects so oppo
 - Long content must wrap or clamp inside the square without changing the card's external dimensions or causing horizontal overflow.
 - The entire card remains keyboard-accessible and opens the associated contact detail record.
 - Cards remain draggable between Pipeline Stage Columns, and the stage selector remains available as an accessible alternative.
+- Dragging a card or changing its stage selector persists only that opportunity's stage and leaves the contact's other opportunities unchanged.
 - The stage selector uses an unboxed treatment at rest; a visible keyboard-focus indicator remains available for accessibility.
 - Hover, focus, dragging, and drop-target states remain visibly distinct.
 
@@ -49,5 +51,6 @@ Give OSai administrators a stage-based view of active ideas and projects so oppo
 - Pipeline Summary Tiles remain visually and semantically distinct from Pipeline Opportunity Cards.
 - Every populated stage renders square opportunity cards without clipping the stage selector or essential identifying information.
 - Drag-and-drop, keyboard focus, stage selection, and opening the contact detail continue to work.
+- Contacts with multiple ideas can have those ideas displayed in different Pipeline Stage Columns simultaneously.
 - Empty stages retain their existing empty state.
 - Desktop, tablet, and mobile layouts remain usable without accidental page-level horizontal overflow.

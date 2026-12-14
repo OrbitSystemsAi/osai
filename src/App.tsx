@@ -9,7 +9,7 @@ import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
 import type { ProspectScoreEntry } from "./lib/prospect-score-entries";
-import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry } from "./lib/prospect-opportunities";
+import { opportunityToneAverage, opportunityWeight, pipelineOpportunityLabel, type ProspectOpportunityEntry, type ProspectPipelineStage } from "./lib/prospect-opportunities";
 import { formatProspectTaskDate, prospectTaskDateValue } from "./lib/prospect-task-date";
 import { calendarEventStages, calendarEventStatuses, calendarEventTypes, type CalendarEventStage, type CalendarEventStatus, type CalendarEventType } from "./lib/calendar-events";
 import { prospectTeamFunctionLabels, type ProspectTeamFunction } from "./lib/prospect-team";
@@ -3054,6 +3054,14 @@ type AdminProspect = {
   created_at: string;
   updated_at: string;
 };
+const prospectPipelineStageFromLegacyStatus = (status: AdminProspect["status"]): ProspectPipelineStage => {
+  if (["qualified", "qualification"].includes(status)) return "qualification";
+  if (status === "solution") return "solution";
+  if (status === "proposal") return "proposal";
+  if (status === "negotiation") return "negotiation";
+  if (["won", "lost", "closed"].includes(status)) return "closed";
+  return "discovery";
+};
 type ProspectTaskStatus = "not_started" | "in_progress" | "on_hold" | "cancelled" | "completed";
 type ProspectTaskPriority = "high" | "medium" | "low";
 type ProspectTaskStage = "discovery" | "qualification" | "solution" | "proposal" | "negotiation" | "closed";
@@ -3130,6 +3138,7 @@ const prospectFormFromApi = (prospect: AdminProspect): ProspectFormData => ({
   projectEntries: prospect.project_entries || [],
   opportunityEntries: (prospect.opportunity_entries || []).map((entry) => ({
     ...entry,
+    pipelineStage: entry.pipelineStage || prospectPipelineStageFromLegacyStatus(prospect.status),
     ideaDate: entry.ideaDate || "",
     ideaDescription: entry.ideaDescription || "",
     projectDate: entry.projectDate || "",
@@ -3230,7 +3239,7 @@ function ProspectToolsEditor({ value, onChange, dictionary }: { value: ProspectT
 
 function ProspectOpportunityEditor({ value, onChange, projects, onOpenIpAssignments }: { value: ProspectOpportunityEntry[]; onChange: (entries: ProspectOpportunityEntry[]) => void; projects: AdminProjectOption[]; onOpenIpAssignments?: (opportunity: ProspectOpportunityEntry) => void }) {
   const updateOpportunity = (id: string, next: Partial<ProspectOpportunityEntry>) => onChange(value.map((entry) => entry.id === id ? { ...entry, ...next } : entry));
-  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), ideaDate: new Date().toISOString().slice(0, 10), idea: "", ideaDescription: "", initiated: "osai", tone: 0, teamFunction: "", projectDate: "", completedDate: "", project: "", projectTone: 0, investmentVisibility: "private", investorWatching: 0, investorCommitted: 0, investmentCommittedDollars: 0, investmentCommittedPercent: 0, engagements: [] }]);
+  const addOpportunity = () => onChange([...value, { id: crypto.randomUUID(), pipelineStage: "discovery", ideaDate: new Date().toISOString().slice(0, 10), idea: "", ideaDescription: "", initiated: "osai", tone: 0, teamFunction: "", projectDate: "", completedDate: "", project: "", projectTone: 0, investmentVisibility: "private", investorWatching: 0, investorCommitted: 0, investmentCommittedDollars: 0, investmentCommittedPercent: 0, engagements: [] }]);
   const addEngagement = (opportunity: ProspectOpportunityEntry) => updateOpportunity(opportunity.id, { engagements: [...opportunity.engagements, { id: crypto.randomUUID(), label: "", date: new Date().toISOString().slice(0, 10), initiated: "osai", tone: 0 }] });
   const projectOptions = useMemo(() => [...projects].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" })), [projects]);
   return (
@@ -3309,28 +3318,28 @@ const prospectViews: Array<{ id: ProspectView; label: string }> = [
   { id: "tasks", label: "Tasks" },
   { id: "calendar", label: "Calendar" },
 ];
-const prospectPipelineStages: Array<{ label: string; status: AdminProspect["status"]; statuses: AdminProspect["status"][] }> = [
-  { label: "Discovery", status: "discovery", statuses: ["new", "contacted", "discovery"] },
-  { label: "Qualification", status: "qualification", statuses: ["qualified", "qualification"] },
-  { label: "Solution", status: "solution", statuses: ["solution"] },
-  { label: "Proposal", status: "proposal", statuses: ["proposal"] },
-  { label: "Negotiation", status: "negotiation", statuses: ["negotiation"] },
-  { label: "Closed", status: "won", statuses: ["won", "lost", "closed"] },
+const prospectPipelineStages: Array<{ label: string; status: ProspectPipelineStage }> = [
+  { label: "Discovery", status: "discovery" },
+  { label: "Qualification", status: "qualification" },
+  { label: "Solution", status: "solution" },
+  { label: "Proposal", status: "proposal" },
+  { label: "Negotiation", status: "negotiation" },
+  { label: "Closed", status: "closed" },
 ];
-function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onMove: (prospectId: string, status: AdminProspect["status"]) => Promise<void> }) {
-  const [dragging, setDragging] = useState<{ rowId: string; prospectId: string } | null>(null);
-  const [dropStatus, setDropStatus] = useState<AdminProspect["status"] | null>(null);
-  type PipelineRow = { id: string; prospect: AdminProspect; opportunity: ProspectOpportunityEntry | null };
+function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProspect[]; onOpen: (prospectId: string) => void; onMove: (prospectId: string, opportunityId: string, stage: ProspectPipelineStage) => Promise<void> }) {
+  const [dragging, setDragging] = useState<{ rowId: string; prospectId: string; opportunityId: string } | null>(null);
+  const [dropStatus, setDropStatus] = useState<ProspectPipelineStage | null>(null);
+  type PipelineRow = { id: string; prospect: AdminProspect; opportunity: ProspectOpportunityEntry };
   const pipelineRows = useMemo<PipelineRow[]>(() => prospects.flatMap<PipelineRow>((prospect) => prospect.opportunity_entries
     .filter((opportunity) => opportunity.idea.trim() || opportunity.project.trim())
     .map((opportunity): PipelineRow => ({ id: `${prospect.id}:${opportunity.id}`, prospect, opportunity }))), [prospects]);
-  const countRows = (statuses: AdminProspect["status"][]) => pipelineRows.filter(({ prospect }) => statuses.includes(prospect.status)).length;
+  const countRows = (stages: ProspectPipelineStage[]) => pipelineRows.filter(({ opportunity }) => stages.includes(opportunity.pipelineStage || "discovery")).length;
   const summary = {
     total: pipelineRows.length,
-    discovery: countRows(["new", "contacted", "discovery"]),
-    qualification: countRows(["qualified", "qualification"]),
+    discovery: countRows(["discovery"]),
+    qualification: countRows(["qualification"]),
     inProgress: countRows(["solution", "proposal", "negotiation"]),
-    closed: countRows(["won", "lost", "closed"]),
+    closed: countRows(["closed"]),
   };
   return (
     <section className="prospect-pipeline-body" aria-label="Prospect pipeline">
@@ -3343,21 +3352,21 @@ function ProspectPipeline({ prospects, onOpen, onMove }: { prospects: AdminProsp
       </div>
       <div className="prospect-pipeline" aria-label="Pipeline stages">
       {prospectPipelineStages.map((stage) => {
-        const stageRows = pipelineRows.filter(({ prospect }) => stage.statuses.includes(prospect.status));
+        const stageRows = pipelineRows.filter(({ opportunity }) => (opportunity.pipelineStage || "discovery") === stage.status);
         return (
-          <section className={`prospect-pipeline-stage${dropStatus === stage.status ? " is-drop-target" : ""}`} key={stage.label} onDragEnter={(event) => { event.preventDefault(); setDropStatus(stage.status); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStatus(null); }} onDrop={(event) => { event.preventDefault(); const prospectId = event.dataTransfer.getData("text/plain") || dragging?.prospectId; setDropStatus(null); setDragging(null); if (prospectId) void onMove(prospectId, stage.status); }}>
+          <section className={`prospect-pipeline-stage${dropStatus === stage.status ? " is-drop-target" : ""}`} key={stage.label} onDragEnter={(event) => { event.preventDefault(); setDropStatus(stage.status); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropStatus(null); }} onDrop={(event) => { event.preventDefault(); const item = dragging; setDropStatus(null); setDragging(null); if (item) void onMove(item.prospectId, item.opportunityId, stage.status); }}>
             <header><strong>{stage.label}</strong><span>{stageRows.length}</span></header>
             <div>
               {stageRows.map(({ id, prospect, opportunity }) => {
-                const entryLabel = opportunity ? pipelineOpportunityLabel(opportunity) : "";
+                const entryLabel = pipelineOpportunityLabel(opportunity);
                 return (
-                <article className={dragging?.rowId === id ? "is-dragging" : undefined} draggable key={id} onDragStart={(event) => { setDragging({ rowId: id, prospectId: prospect.id }); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", prospect.id); }} onDragEnd={() => { setDragging(null); setDropStatus(null); }}>
+                <article className={dragging?.rowId === id ? "is-dragging" : undefined} draggable key={id} onDragStart={(event) => { setDragging({ rowId: id, prospectId: prospect.id, opportunityId: opportunity.id }); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", id); }} onDragEnd={() => { setDragging(null); setDropStatus(null); }}>
                   <button type="button" onClick={() => onOpen(prospect.id)}>
                     <strong>{entryLabel || prospect.display_name}</strong>
                     <span>{entryLabel ? prospect.display_name : prospect.company_name || "Independent prospect"}</span>
-                    <small>{entryLabel ? `${opportunity?.project ? "Project" : "Idea"}${prospect.company_name ? ` · ${prospect.company_name}` : ""}` : prospect.next_step || "No idea or project"}</small>
+                    <small>{entryLabel ? `${opportunity.project ? "Project" : "Idea"}${prospect.company_name ? ` · ${prospect.company_name}` : ""}` : prospect.next_step || "No idea or project"}</small>
                   </button>
-                  <label><select aria-label={`Move ${prospect.display_name} to stage`} value={prospectPipelineStages.find((item) => item.statuses.includes(prospect.status))?.status || "discovery"} onChange={(event) => void onMove(prospect.id, event.target.value as AdminProspect["status"])}>{prospectPipelineStages.map((item) => <option value={item.status} key={item.status}>{item.label}</option>)}</select></label>
+                  <label><select aria-label={`Move ${entryLabel || "idea"} to stage`} value={opportunity.pipelineStage || "discovery"} onChange={(event) => void onMove(prospect.id, opportunity.id, event.target.value as ProspectPipelineStage)}>{prospectPipelineStages.map((item) => <option value={item.status} key={item.status}>{item.label}</option>)}</select></label>
                 </article>
               );})}
               {!stageRows.length && <p>No prospects</p>}
@@ -3720,7 +3729,7 @@ function ProspectCalendar({ prospects, onOpen, searchQuery }: { prospects: Admin
   useEffect(() => { void load(); }, [load]);
   const feed = useMemo<CalendarFeedEntry[]>(() => {
     const taskEntries = tasks.filter((task) => prospectTaskDateValue(task.due_date)).map((task) => ({ id: `task:${task.id}`, source: "task" as const, title: task.task_name, date: prospectTaskDateValue(task.due_date), time: "", owner: task.owner_name, project: task.project_name, contact: "", prospectId: "", stage: task.stage, status: task.status, eventType: "task", detail: task.description }));
-    const engagementEntries = prospects.flatMap((prospect) => prospect.opportunity_entries.flatMap((opportunity) => opportunity.engagements.filter((engagement) => engagement.date).map((engagement) => ({ id: `engagement:${prospect.id}:${opportunity.id}:${engagement.id}`, source: "engagement" as const, title: engagement.label, date: engagement.date, time: "", owner: "", project: opportunity.project, contact: prospect.display_name, prospectId: prospect.id, stage: prospect.status, status: "completed", eventType: "engagement", detail: opportunity.project || opportunity.idea }))));
+    const engagementEntries = prospects.flatMap((prospect) => prospect.opportunity_entries.flatMap((opportunity) => opportunity.engagements.filter((engagement) => engagement.date).map((engagement) => ({ id: `engagement:${prospect.id}:${opportunity.id}:${engagement.id}`, source: "engagement" as const, title: engagement.label, date: engagement.date, time: "", owner: "", project: opportunity.project, contact: prospect.display_name, prospectId: prospect.id, stage: opportunity.pipelineStage || "discovery", status: "completed", eventType: "engagement", detail: opportunity.project || opportunity.idea }))));
     const manualEntries = events.map((event) => ({ id: `event:${event.id}`, source: "event" as const, title: event.title, date: event.event_date, time: event.start_time || "", owner: event.owner_name, project: event.project_name, contact: event.prospect_name, prospectId: event.prospect_id || "", stage: event.stage, status: event.status, eventType: event.event_type, detail: event.description || event.location }));
     return [...taskEntries, ...engagementEntries, ...manualEntries].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   }, [events, prospects, tasks]);
@@ -3808,7 +3817,7 @@ const prospectSortValue = ({ prospect, opportunity }: ProspectDirectoryRow, key:
   if (key === "opportunity") return opportunity?.idea || prospect.ideas;
   if (key === "created") return new Date(prospect.created_at).getTime();
   if (key === "updated") return new Date(prospect.updated_at).getTime();
-  return prospect.status;
+  return opportunity?.pipelineStage || prospectPipelineStageFromLegacyStatus(prospect.status);
 };
 
 const formatProspectDate = (value: string) => new Intl.DateTimeFormat("en-US", {
@@ -3881,7 +3890,7 @@ function ProspectDirectoryTable({ prospects, onOpen }: { prospects: AdminProspec
           const opportunity = rowOpportunity?.idea || prospect.ideas;
           return <tr key={id} onClick={() => onOpen(prospect.id)}>
             <td className="prospect-col prospect-col-project">{rowOpportunity?.project || "—"}</td>
-            <td className="prospect-col prospect-col-stage">{prospect.status}</td>
+            <td className="prospect-col prospect-col-stage">{rowOpportunity?.pipelineStage || prospectPipelineStageFromLegacyStatus(prospect.status)}</td>
             <td className="prospect-col prospect-col-opportunity" title={opportunity}><span className="prospect-opportunity-clamp">{opportunity || "—"}</span></td>
             <td className="prospect-col prospect-col-name"><button type="button" onClick={(event) => { event.stopPropagation(); onOpen(prospect.id); }}>{prospect.display_name}</button></td>
             <td className="prospect-col prospect-col-phone">{phone || "—"}</td>
@@ -3967,17 +3976,18 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       setSaving(false);
     }
   };
-  const moveProspect = async (prospectId: string, status: AdminProspect["status"]) => {
+  const moveOpportunity = async (prospectId: string, opportunityId: string, pipelineStage: ProspectPipelineStage) => {
     const previous = prospects.find((prospect) => prospect.id === prospectId);
-    if (!previous || previous.status === status) return;
-    setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, status, updated_at: new Date().toISOString() } : prospect));
+    const previousOpportunity = previous?.opportunity_entries.find((opportunity) => opportunity.id === opportunityId);
+    if (!previous || !previousOpportunity || previousOpportunity.pipelineStage === pipelineStage) return;
+    setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, opportunity_entries: prospect.opportunity_entries.map((opportunity) => opportunity.id === opportunityId ? { ...opportunity, pipelineStage } : opportunity), updated_at: new Date().toISOString() } : prospect));
     setMessage("");
     try {
-      const data = await adminRequest(`/api/admin/prospects/${prospectId}`, { method: "PATCH", body: JSON.stringify({ stageOnly: true, status }) });
-      setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, status: data.prospect.status, updated_at: data.prospect.updated_at } : prospect));
+      const data = await adminRequest(`/api/admin/prospects/${prospectId}`, { method: "PATCH", body: JSON.stringify({ opportunityStageOnly: true, opportunityId, pipelineStage }) });
+      setProspects((current) => current.map((prospect) => prospect.id === prospectId ? { ...prospect, opportunity_entries: data.prospect.opportunity_entries, updated_at: data.prospect.updated_at } : prospect));
     } catch (error) {
       setProspects((current) => current.map((prospect) => prospect.id === prospectId ? previous : prospect));
-      setMessage(error instanceof Error ? error.message : "Could not move the prospect.");
+      setMessage(error instanceof Error ? error.message : "Could not move the opportunity.");
     }
   };
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -4050,7 +4060,7 @@ function AdminProspectsPage({ onOpen, onOpenTeam }: { onOpen: (prospectId: strin
       {activeView === "directory" && <ProspectDirectoryTable prospects={visibleProspects} onOpen={onOpen} />}
       {activeView === "pipeline" && <>
         <div className="prospect-directory-actions prospect-directory-actions-spacer" aria-hidden="true"><span /></div>
-        <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveProspect} />
+        <ProspectPipeline prospects={visibleProspects} onOpen={onOpen} onMove={moveOpportunity} />
       </>}
       {activeView === "team" && <VentureTeamsPage searchQuery={searchQuery} onOpen={onOpenTeam} isAdmin />}
       {activeView === "network" && <ProspectNetworkPage prospects={visibleProspects} onOpen={onOpen} />}
