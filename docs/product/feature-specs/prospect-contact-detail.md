@@ -2,7 +2,7 @@
 title: Prospect Contact Detail
 status: approved
 owner: Product
-last_updated: 2026-12-11
+last_updated: 2026-12-14
 ---
 
 # Prospect Contact Detail
@@ -36,6 +36,7 @@ Give OSai administrators an editable contact record that visually belongs to the
 ## Acceptance criteria
 
 - The complete title and Directory menu remain frozen with the shared authenticated-page header.
+- The contact identity subheader, including the contact name row, follows the approved Directory body-subheader placement and sticky behavior in [`design/FRAME.md`](../../../design/FRAME.md).
 - Selecting a Directory menu item returns to that requested Directory view.
 - The Contacts action returns to the Contact directory.
 - Summary tiles update immediately as the administrator edits opportunity data before saving.

@@ -3,8 +3,8 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.6
-Last Updated: 2026-12-11
+Version: 1.7
+Last Updated: 2026-12-14
 
 ## Frame Strategy
 
@@ -61,6 +61,42 @@ Padding and Gaps: Existing mobile spacing is preserved.
 Structural Dimensions: 72 px top bar; 72 px page-header offset; 5 px clearance below the header divider.
 Notes: No menu-content changes are included in this frame revision.
 
+## F04 — Directory Body Subheaders
+
+Status: Approved and implemented
+Routes: `/member/admin-prospects` and every Directory view and detail route
+Applies To: Contact, Pipeline, Team, Network, Tasks, Calendar, and Contact Detail
+
+Placement:
+
+- A body subheader is the column-heading row for a sortable list, the stage-heading row for Pipeline, the calendar control/weekday heading region, or the contact identity row on Contact Detail.
+- The body subheader appears immediately before the first related data row, card, stage content, or calendar cell. No data may render above its subheader.
+- Scrolling action buttons and summary tiles appear before the body subheader. They scroll out of view and never become part of the sticky region.
+
+Sticky behavior:
+
+- The body subheader scrolls normally until it reaches the bottom of the complete frozen page header plus its 5 px clearance.
+- At that boundary it remains frozen while its related body content continues to scroll.
+- On desktop the sticky body boundary is `123 px`: the approved `75 px` title region plus `43 px` information row plus `5 px` clearance.
+- The page, not a horizontally scrolling table wrapper, is the vertical sticky reference. A horizontal containment change must not create a new vertical scroll container around a sticky subheader.
+- Pipeline stage headings and Calendar weekday headings follow the same rule. Calendar controls may form an additional frozen row directly above weekday headings.
+- Contact Detail keeps its contact identity subheader, including the contact name row, frozen at this boundary.
+
+Horizontal frame boundary:
+
+- The page header, its divider, scrolling action area, summary tiles, body subheader, and page content share the same right boundary: `40 px` from the member-frame edge on desktop.
+- No element may widen the document or introduce page-level horizontal scrolling.
+- Wide data may use an internal horizontal treatment only when that treatment preserves the body subheader's placement and sticky behavior.
+- Summary tiles and action buttons never move horizontally with wide data.
+
+Verification requirements:
+
+- At initial load, the body subheader precedes the first data row or card.
+- After vertical scrolling, the body subheader sits directly beneath the frozen page header without a gap, overlap, or intervening data row.
+- `document.documentElement.scrollWidth` equals the viewport width on every Directory view.
+- The right edge of the page header, divider, summary tiles, body subheader, and body content is exactly 40 px inside the member-frame edge on desktop.
+- These checks are required after any change to member-frame width, padding, overflow, sticky positioning, tables, grids, or Directory page structure.
+
 ## Locked Decisions
 
 - Complete member page headers remain visible while their page content scrolls.
@@ -70,6 +106,8 @@ Notes: No menu-content changes are included in this frame revision.
 - The pinned header sits at the desktop top boundary or immediately below the mobile member bar; the 5 px clearance belongs below its divider.
 - Page headers remain stationary in both axes; horizontally wide body content scrolls beneath them without shortening or shifting the header.
 - The current member navigation and responsive breakpoint remain unchanged in this revision.
+- Directory body subheaders remain above their first data row and freeze beneath the complete page header; action buttons and summary tiles do not freeze.
+- The desktop Directory frame uses one shared 40 px right boundary and never permits document-level horizontal scrolling.
 
 ## Open Decisions
 
@@ -81,6 +119,13 @@ Notes: No menu-content changes are included in this frame revision.
 - Authenticated frame and responsive rules in `src/styles.css`.
 
 ## Change History
+
+### 2026-12-14
+
+- Documented the authoritative placement and sticky behavior for all Directory body subheaders.
+- Locked action buttons and summary tiles as scrolling content above the body subheader.
+- Locked the 40 px desktop right boundary across headers, dividers, tiles, subheaders, and body content.
+- Added regression checks for vertical sticky references and page-level horizontal overflow.
 
 ### 2026-12-11
 

@@ -1011,3 +1011,82 @@ body.modal-open { overflow:hidden; }
   width:12px;
   height:12px;
 }
+
+/* Keep sortable subheaders in document order and sticky beneath the fixed page header. */
+.prospect-directory-list,
+.prospect-pipeline-body .prospect-pipeline,
+.prospect-team-list,
+.prospect-network-list,
+.prospect-task-list,
+.prospect-calendar-grid {
+  overflow:visible;
+}
+
+.prospect-directory-list table,
+.prospect-team-list table,
+.prospect-network-list table,
+.prospect-task-list table {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  table-layout:fixed;
+}
+
+.prospect-directory-list th,
+.prospect-team-list th,
+.prospect-task-list th,
+.prospect-pipeline-stage > header {
+  position:sticky;
+  top:calc(var(--hub-header-title-height) + var(--hub-header-row-height) + 5px);
+  z-index:8;
+  background:#fff;
+}
+
+.prospect-task-list th {
+  box-shadow:inset 0 -1px #d9e1e5;
+}
+
+.prospect-calendar-grid {
+  grid-template-columns:repeat(7,minmax(0,1fr));
+}
+
+.prospect-directory-list th.prospect-col-project{width:11%}
+.prospect-directory-list th.prospect-col-stage{width:7%}
+.prospect-directory-list th.prospect-col-opportunity{width:20%}
+.prospect-directory-list th.prospect-col-name{width:13%}
+.prospect-directory-list th.prospect-col-phone{width:10%}
+.prospect-directory-list th.prospect-col-email{width:14%}
+.prospect-directory-list th.prospect-col-organization{width:12%}
+.prospect-directory-list th.prospect-col-weight,
+.prospect-directory-list th.prospect-col-engagements,
+.prospect-directory-list th.prospect-col-tone,
+.prospect-directory-list th.prospect-col-idea,
+.prospect-directory-list th.prospect-col-projects{width:4%}
+.prospect-directory-list th.prospect-col-created,
+.prospect-directory-list th.prospect-col-updated{width:7%}
+
+.prospect-team-list th:nth-child(1){width:13%}
+.prospect-team-list th:nth-child(2){width:18%}
+.prospect-team-list th:nth-child(3){width:13%}
+.prospect-team-list th:nth-child(4){width:16%}
+.prospect-team-list th:nth-child(5){width:17%}
+.prospect-team-list th:nth-child(6){width:13%}
+.prospect-team-list th:nth-child(7){width:10%}
+
+.prospect-network-list th:nth-child(1){width:11%}
+.prospect-network-list th:nth-child(2){width:15%}
+.prospect-network-list th:nth-child(3){width:13%}
+.prospect-network-list th:nth-child(4){width:14%}
+.prospect-network-list th:nth-child(5){width:11%}
+.prospect-network-list th:nth-child(6){width:10%}
+.prospect-network-list th:nth-child(7){width:14%}
+.prospect-network-list th:nth-child(8){width:7%}
+.prospect-network-list th:nth-child(9){width:5%}
+
+.prospect-task-list th:nth-child(1){width:13%}
+.prospect-task-list th:nth-child(2){width:15%}
+.prospect-task-list th:nth-child(3){width:25%}
+.prospect-task-list th:nth-child(4){width:12%}
+.prospect-task-list th:nth-child(5){width:9%}
+.prospect-task-list th:nth-child(6){width:12%}
+.prospect-task-list th:nth-child(7){width:14%}

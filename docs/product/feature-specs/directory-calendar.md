@@ -2,7 +2,7 @@
 title: Directory Calendar
 status: approved
 owner: Product
-last_updated: 2026-12-11
+last_updated: 2026-12-14
 ---
 
 # Directory Calendar
@@ -25,7 +25,7 @@ The Calendar page and all calendar-event API mutations require server-side admin
 
 - Match the Directory page header and summary-tile system.
 - The `+ Event` control and summary tiles scroll normally and never freeze.
-- Calendar controls and weekday headings may freeze beneath the fixed page header.
+- Calendar controls and weekday headings follow the approved Directory body-subheader placement and sticky behavior in [`design/FRAME.md`](../../../design/FRAME.md): they appear before the first calendar cell and freeze beneath the complete page header.
 - Month, Week, Day, and Agenda views are available.
 - Search and filters cover event type, owner, project, stage, and status.
 - Clicking a task, engagement, or event opens the relevant source detail or editor.
