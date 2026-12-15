@@ -6404,13 +6404,14 @@ function MemberHub() {
     setPage("admin-prospects");
     window.scrollTo(0, 0);
   };
+  const previewRole = role === "admin" && viewAsEnabled && viewAsTarget ? viewAsTarget.role : role;
   const openTeam = (id: string, source?: string) => {
-    const base = role === "admin" ? "admin-teams" : "teams";
+    const base = previewRole === "admin" ? "admin-teams" : "teams";
     window.history.pushState({}, "", `/member/${base}/${id}${source ? `?source=${encodeURIComponent(source)}` : ""}`);
-    setTeamId(id); setPage(role === "admin" ? "admin-team-detail" : "team-detail"); window.scrollTo(0, 0);
+    setTeamId(id); setPage(previewRole === "admin" ? "admin-team-detail" : "team-detail"); window.scrollTo(0, 0);
   };
   const backToTeams = () => {
-    if (role === "admin") {
+    if (previewRole === "admin") {
       window.history.pushState({}, "", "/member/admin-prospects?view=team"); setPage("admin-prospects");
     } else { window.history.pushState({}, "", "/member/teams"); setPage("teams"); }
     setTeamId(""); window.scrollTo(0, 0);
@@ -6419,12 +6420,12 @@ function MemberHub() {
   const screens: Record<string, ReactNode> = {
     pulse: <PulsePage onCreatePost={() => navigate("pulse-editor")} />,
     "pulse-editor": <UserPostingEditor onBack={() => navigate("pulse")} contributorName={identity.name} />,
-    dashboard: <Dashboard role={role} />,
-    projects: <ProjectsPage isAdmin={role === "admin"} />,
-    ideas: <MemberIdeasPage role={role} />,
-    teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={role === "admin"} /></>,
+    dashboard: <Dashboard role={previewRole} />,
+    projects: <ProjectsPage isAdmin={previewRole === "admin"} />,
+    ideas: <MemberIdeasPage role={previewRole} />,
+    teams: <><PageHead title="Teams" intro="" /><VentureTeamsPage onOpen={openTeam} isAdmin={previewRole === "admin"} /></>,
     "team-detail": teamId ? <VentureTeamDetailPage teamId={teamId} isAdmin={false} onBack={backToTeams} onSaved={openTeam} /> : <VentureTeamsPage onOpen={openTeam} isAdmin={false} />,
-    legal: <AgreementsPage isAdmin={role === "admin"} />,
+    legal: <AgreementsPage isAdmin={previewRole === "admin"} />,
     "beta-programs": <BetaPage />,
     updates: <UpdatesPage />,
     notifications: <NotificationsPage />,
@@ -6448,7 +6449,6 @@ function MemberHub() {
     } : {}),
   };
   const adminPrimaryNav = memberNav.filter(({ slug }) => !["legal", "beta-programs"].includes(slug));
-  const previewRole = role === "admin" && viewAsEnabled && viewAsTarget ? viewAsTarget.role : role;
   const visibleNav = role === "admin" && previewRole === "admin"
     ? [
         ...adminPrimaryNav.filter(({ slug }) => slug === "ideas"),
@@ -6491,7 +6491,7 @@ function MemberHub() {
             </a>
           ))}
           {role === "admin" && (
-            <button className={`sidebar-view-as-toggle${viewAsEnabled ? " active" : ""}`} type="button" aria-pressed={viewAsEnabled} onClick={() => { if (!viewAsTarget) { navigate("admin-view-as"); return; } const next = !viewAsEnabled; setViewAsEnabled(next); persistViewAs(viewAsTarget, next); }}><Eye /><span>{viewAsTarget ? `View As: ${accountRoleLabels[viewAsTarget.role]}` : "View As"}</span></button>
+            <button className={`sidebar-view-as-toggle${viewAsEnabled ? " active" : ""}`} type="button" aria-pressed={viewAsEnabled} onClick={async () => { if (!viewAsTarget) { navigate("admin-view-as"); return; } const next = !viewAsEnabled; const response = await fetch("/api/admin/view-as", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: next, authUserId: viewAsTarget.authUserId }) }); if (!response.ok) return; setViewAsEnabled(next); persistViewAs(viewAsTarget, next); window.location.assign("/member/ideas"); }}><Eye /><span>{viewAsTarget ? `View As: ${accountRoleLabels[viewAsTarget.role]}` : "View As"}</span></button>
           )}
           {role === "admin" && (
             <a href="/member/admin-profile" className={isAdminPage ? "active sidebar-admin-link" : "sidebar-admin-link"} onClick={(event) => { event.preventDefault(); navigate("admin-profile"); }}>

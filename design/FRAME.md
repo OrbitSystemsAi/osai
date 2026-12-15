@@ -130,7 +130,8 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - The desktop Directory frame uses one shared 40 px right boundary and never permits document-level horizontal scrolling.
 - Every authenticated role uses the same page-title, menu-row, divider, action-space, summary-tile, and body-subheader geometry. Role-specific authorization changes content, never the frame.
 - Every new feature and layout change must document and verify its behavior for administrators, members, clients, authorized project or Team participants, and unauthenticated users where applicable.
-- Administrator **View As** is a navigation-role preview, never account impersonation: the selected user supplies only the role whose menu is previewed, while the signed-in administrator remains the authenticated actor for every server request and authorization decision. Selecting a target does not enable the preview. The persistent sidebar toggle directly above Admin enables or disables it and remains available in both states.
+- Administrator **View As** is a read-only authorization preview, never account impersonation: the selected user supplies the role, relationships, memberships, and record visibility used by read requests, while the signed-in administrator remains the authenticated actor for every mutation, authorization decision, and audit event. Selecting a target does not enable the preview. The persistent sidebar toggle directly above Admin enables or disables it and remains available in both states. Enabling or disabling returns to Ideas and reloads all page data under the appropriate access context.
+- Mutations made through profile-aware member APIs are rejected while View As is enabled. A preview may expose controls that exist for the selected role, but it cannot create or change records; the administrator must exit View As before performing work.
 
 ## Open Decisions
 
@@ -145,7 +146,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 
 ### 2026-12-15
 
-- Added the administrator-only View As configuration tab and persistent sidebar toggle. Configuration saves a user-derived role without changing the current view; enabling the toggle previews that role's navigation while preserving administrator identity, authorization, audit attribution, and a visible escape control.
+- Added the administrator-only View As configuration tab and persistent sidebar toggle. Configuration saves a user-derived role without changing the current view; enabling the toggle previews that user's role, memberships, relationships, visible records, and navigation while preserving administrator identity for writes, authorization, audit attribution, and a visible escape control.
 
 ### 2026-12-14
 
