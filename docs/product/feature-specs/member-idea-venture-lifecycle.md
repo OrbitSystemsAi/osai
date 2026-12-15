@@ -2,7 +2,7 @@
 title: Member Idea and Venture Lifecycle
 status: approved
 owner: Product
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # Member Idea and Venture Lifecycle
@@ -75,6 +75,10 @@ The filters may overlap. The default **All Ideas** view shows every idea the cur
 
 The plan develops these sections: Problem, Solution, Customer & Market, Competition, Business Model, Go to Market, Operations, Team, Risks & Validation, and Funding Strategy. Owners and administrators can edit the complete plan. Approved public/member views receive only the basic brief and the deliberately published portions.
 
+The Summary begins with an idea image beside the Basic Brief and a second row containing Problem and Solution. A sticky identity subheader presents Visibility, Participation, Industry, Category, and SubCategory. Visibility remains controlled by the governed approval workflow; the other identity fields are editable only by the owner or an administrator. Approved Team participants, clients, and public-idea viewers receive the same composition without editing controls.
+
+Ordinary content fields use field-level autosave rather than a page-level Save action: click to edit, Enter or focus loss saves, Shift+Enter inserts a multiline break, Escape cancels, hover is light gray, and successful persistence flashes green for one second. Governed lifecycle requests, participation requests, interest acknowledgements, destructive actions, and security changes remain explicit submissions.
+
 ## Financial-development workflow
 
 The financial workspace develops Assumptions & Sources, Development Budget, Unit Economics, Operating Forecast, Scenarios, and Funding Plan & Use of Funds. A separate member-facing summary communicates financial potential without exposing the complete internal model.
@@ -96,6 +100,8 @@ Every number must be described as an assumption, estimate, target, scenario, or 
 - Selecting **+ Idea** creates a private idea immediately with the temporary title **Idea Title**, opens its Idea / Project Details workspace, and focuses and selects that title for replacement without a browser prompt.
 - The Idea / Project Details title uses the shared inline-edit contract for authorized owners and administrators: click to edit, Enter or focus loss saves, Escape cancels, hover is light gray, and a successful save flashes green for one second. Read-only roles see the same title without an editing control.
 - The frozen Idea / Project Details header uses the section menu **Summary**, **Business Plan**, **Financial Plan**, **Team & Access**, and **Investment Interest**. Beneath the standard **All Ideas** action, five relationship tiles show Partners, Investors, Watching, Waitlist, and Users from idea-level aggregate records for every authorized role.
+- A five-column Idea Detail body subheader—**Visibility, Participation, Industry, Category, SubCategory**—freezes beneath the complete page header. Visibility is read-only and governed; owners and administrators may update the other values using field-level autosave.
+- The Summary places the image tile beside Basic Brief, followed by Problem and Solution in a two-column row that stacks responsively. All ordinary Idea Detail content fields use the shared inline-edit contract and no page-level Save button appears.
 - Each Idea / Project Details section has a durable URL: `/member/ideas/{idea-id}/summary`, `/business-plan`, `/financial-plan`, `/team-access`, or `/investment-interest`. Opening an idea, switching sections, refreshing, bookmarking, and browser Back/Forward preserve the idea and active section; authorization remains enforced by the idea API.
 - Idea creation automatically creates an owner-led Team.
 - Administrators can see every idea and all pending governance requests.

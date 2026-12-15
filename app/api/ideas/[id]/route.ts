@@ -104,14 +104,19 @@ export async function PATCH(request: Request, context: RouteContext<'/api/ideas/
     const title = String(body.title ?? current.title).trim().slice(0, 160)
     const brief = String(body.brief ?? current.brief).trim().slice(0, 600)
     const description = String(body.description ?? current.description).trim().slice(0, 12000)
+    const imageUrl = String(body.imageUrl ?? current.image_url).trim()
+    const industry = String(body.industry ?? current.industry).trim().slice(0, 80)
+    const category = String(body.category ?? current.category).trim().slice(0, 80)
+    const subCategory = String(body.subCategory ?? current.sub_category).trim().slice(0, 80)
     const partnershipStatus = partnershipValues.includes(String(body.partnershipStatus)) ? String(body.partnershipStatus) : String(current.partnership_status)
     const investmentPath = investmentPathValues.includes(String(body.investmentPath)) ? String(body.investmentPath) : String(current.investment_path)
     const acceptsInterest = typeof body.acceptsNonbindingInterest === 'boolean' ? body.acceptsNonbindingInterest : Boolean(current.accepts_nonbinding_interest)
     const businessPlan = body.businessPlan && typeof body.businessPlan === 'object' ? body.businessPlan : current.business_plan
     const financialPlan = body.financialPlan && typeof body.financialPlan === 'object' ? body.financialPlan : current.financial_plan
-    if (!title || JSON.stringify(businessPlan).length > 120000 || JSON.stringify(financialPlan).length > 120000) return NextResponse.json({ error: 'INVALID_IDEA' }, { status: 400 })
+    if (!title || imageUrl.length > 2_800_000 || JSON.stringify(businessPlan).length > 120000 || JSON.stringify(financialPlan).length > 120000) return NextResponse.json({ error: 'INVALID_IDEA' }, { status: 400 })
     const rows = await sql`
       UPDATE member_ideas SET title = ${title}, brief = ${brief}, description = ${description},
+        image_url = ${imageUrl}, industry = ${industry}, category = ${category}, sub_category = ${subCategory},
         partnership_status = ${partnershipStatus}, investment_path = ${investmentPath},
         accepts_nonbinding_interest = ${acceptsInterest}, business_plan = ${JSON.stringify(businessPlan)}::jsonb,
         financial_plan = ${JSON.stringify(financialPlan)}::jsonb, updated_by = ${actor.authUserId}, updated_at = now()

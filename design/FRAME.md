@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.11
+Version: 1.12
 Last Updated: 2026-12-15
 
 ## Frame Strategy
@@ -132,6 +132,9 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - Every new feature and layout change must document and verify its behavior for administrators, members, clients, authorized project or Team participants, and unauthenticated users where applicable.
 - Administrator **View As** is a read-only authorization preview, never account impersonation: the selected user supplies the role, relationships, memberships, and record visibility used by read requests, while the signed-in administrator remains the authenticated actor for every mutation, authorization decision, and audit event. Selecting a target does not enable the preview. The persistent sidebar toggle directly above Admin enables or disables it and remains available in both states. Enabling or disabling returns to Ideas and reloads all page data under the appropriate access context.
 - Mutations made through profile-aware member APIs are rejected while View As is enabled. A preview may expose controls that exist for the selected role, but it cannot create or change records; the administrator must exit View As before performing work.
+- Editable content fields throughout the authenticated application use the shared inline-edit contract: click the rendered value to edit, Enter or focus loss saves, Shift+Enter inserts a multiline break, Escape cancels, hover is light gray, and a successful save flashes green for one second. Separate Save and Cancel buttons are not used for ordinary field edits. Transactional submissions, governed requests, destructive actions, authentication changes, and legal acknowledgements retain explicit action controls.
+- Idea Detail adds a five-column body subheader in this order: **Visibility, Participation, Industry, Category, SubCategory**. It scrolls to and freezes at the standard body-subheader boundary beneath the complete frozen page header. Visibility remains governed and read-only in this row; authorized owners and administrators may edit the other fields under the shared inline-edit contract.
+- The Idea Detail Summary content starts with an image tile beside Basic Brief, followed by a two-column Problem and Solution row. The same composition is shown read-only to authorized Team participants, clients, and public-idea viewers; unauthenticated users do not receive the authenticated detail workspace.
 
 ## Open Decisions
 
@@ -149,6 +152,8 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - Added the administrator-only View As configuration tab and persistent sidebar toggle. Configuration saves a user-derived role without changing the current view; enabling the toggle previews that user's role, memberships, relationships, visible records, and navigation while preserving administrator identity for writes, authorization, audit attribution, and a visible escape control.
 - Extended the Ideas main-page information row with the Ideas-only classification context **Industry / Category / SubCategory** for every role. These labels do not alter Project or Directory headers and do not imply that Project classifications are Idea classifications.
 - Removed **Approvals** from the Ideas main-page information row across roles while preserving the underlying governed approval records and server authorization workflow.
+- Standardized Idea Detail editing across Summary, Business Plan, and Financial Plan: ordinary fields now save on Enter or focus loss with Escape cancellation, gray hover, and a one-second green success flash; the page-level Save button was removed. Explicit lifecycle, participation, and investment-interest actions remain intentional transactions.
+- Added the sticky Idea Detail identity subheader for governed Visibility plus editable Participation, Industry, Category, and SubCategory. Added durable idea image and classification fields, placed the image beside Basic Brief, and placed Problem beside Solution in the next row across every authorized role.
 
 ### 2026-12-14
 

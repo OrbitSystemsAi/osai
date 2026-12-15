@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, Eye, Plus, ShieldCheck, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeft, Check, Eye, Image as ImageIcon, Plus, ShieldCheck, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
@@ -17,7 +17,7 @@ type IdeaListItem = {
 type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; request_type: IdeaRequestType; status: string; requester_name?: string; request_note: string; created_at: string };
 type TeamMember = { id: string; authUserId: string; name: string; teamRole: VentureTeamRole; decisionAuthority: string; participationScope: string; proposedIpTreatment: string };
 type ParticipationRequest = { id: string; requesterName: string; requestedRole: VentureTeamRole; offer: string; experience: string; availability: string; ownershipExpectation: string; status: string; createdAt: string };
-type IdeaDetail = IdeaListItem & { business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
+type IdeaDetail = IdeaListItem & { image_url: string; industry: string; category: string; sub_category: string; business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
 type IdeaSortKey = "name" | "stage" | "owner" | "visibility" | "partners" | "team" | "investment" | "updated";
 type IdeaSection = "overview" | "business" | "financial" | "team" | "interest";
 
@@ -40,6 +40,21 @@ const formatIdeaDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
 };
+
+const ideaUpdatePayload = (idea: IdeaDetail) => ({
+  title: idea.title,
+  brief: idea.brief,
+  description: idea.description,
+  imageUrl: idea.image_url,
+  industry: idea.industry,
+  category: idea.category,
+  subCategory: idea.sub_category,
+  partnershipStatus: idea.partnership_status,
+  investmentPath: idea.investment_path,
+  acceptsNonbindingInterest: idea.accepts_nonbinding_interest,
+  businessPlan: idea.business_plan,
+  financialPlan: idea.financial_plan,
+});
 
 export default function MemberIdeasPage({ role }: { role: "client" | "member" | "admin" }) {
   const pathname = usePathname();
@@ -159,19 +174,30 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
   const [editingTitle, setEditingTitle] = useState(startInTitleEdit);
   const [persistedTitle, setPersistedTitle] = useState("Idea Title");
   const [titleSaved, setTitleSaved] = useState(false);
+  const [savedField, setSavedField] = useState("");
   const cancelTitleBlur = useRef(false);
   const titleSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fieldSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => { try { const data = await ideasRequest(`/api/ideas/${ideaId}`); setIdea(data.idea); setPersistedTitle(data.idea.title); setMessage(""); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the idea."); } }, [ideaId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setTab(initialSection); }, [initialSection]);
-  useEffect(() => () => { if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current); }, []);
+  useEffect(() => () => { if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current); if (fieldSaveTimer.current) clearTimeout(fieldSaveTimer.current); }, []);
   const update = <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => setIdea((current) => current ? { ...current, [key]: value } : current);
-  const save = async () => {
-    if (!idea?.can_edit) return;
-    setSaving(true); setMessage("Saving…");
-    try { await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify({ title: idea.title, brief: idea.brief, description: idea.description, partnershipStatus: idea.partnership_status, investmentPath: idea.investment_path, acceptsNonbindingInterest: idea.accepts_nonbinding_interest, businessPlan: idea.business_plan, financialPlan: idea.financial_plan }) }); setPersistedTitle(idea.title); setMessage("Saved"); setTimeout(() => setMessage(""), 1000); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Could not save."); }
-    finally { setSaving(false); }
+  const persistIdea = async (nextIdea: IdeaDetail, field: string) => {
+    if (!nextIdea.can_edit) return;
+    setIdea(nextIdea);
+    setSaving(true);
+    setMessage("");
+    try {
+      await ideasRequest(`/api/ideas/${nextIdea.id}`, { method: "PATCH", body: JSON.stringify(ideaUpdatePayload(nextIdea)) });
+      setSavedField(field);
+      if (fieldSaveTimer.current) clearTimeout(fieldSaveTimer.current);
+      fieldSaveTimer.current = setTimeout(() => setSavedField(""), 1000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save this field.");
+    } finally {
+      setSaving(false);
+    }
   };
   const saveTitle = async () => {
     if (!idea?.can_edit || saving) return;
@@ -180,7 +206,7 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
     setIdea(nextIdea);
     setSaving(true);
     try {
-      await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify({ title, brief: idea.brief, description: idea.description, partnershipStatus: idea.partnership_status, investmentPath: idea.investment_path, acceptsNonbindingInterest: idea.accepts_nonbinding_interest, businessPlan: idea.business_plan, financialPlan: idea.financial_plan }) });
+      await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify(ideaUpdatePayload(nextIdea)) });
       setPersistedTitle(title);
       setEditingTitle(false);
       setTitleSaved(true);
@@ -211,35 +237,70 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
   const canWatch = role === "member" && !idea.is_owner && !idea.is_partner && idea.visibility === "public" && (idea.partnership_status === "open" || idea.investment_readiness === "ready");
   const tabs = [["overview", "Summary"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
   const titleControl = idea.can_edit ? editingTitle ? <input className="idea-page-title-editor" aria-label="Idea title" value={idea.title} autoFocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => update("title", event.target.value)} onBlur={() => { if (cancelTitleBlur.current) { cancelTitleBlur.current = false; return; } void saveTitle(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); cancelTitleEdit(); event.currentTarget.blur(); } }} /> : <button className={`idea-page-title${titleSaved ? " is-saved" : ""}`} type="button" onClick={() => setEditingTitle(true)}>{idea.title}</button> : <span className="idea-page-title-readonly">{idea.title}</span>;
+  const saveField = async <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K], field: string) => persistIdea({ ...idea, [key]: value }, field);
+  const savePlan = async (key: "business_plan" | "financial_plan", value: Record<string, string>, field: string) => persistIdea({ ...idea, [key]: value }, field);
+  const saveImage = (file?: File) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    if (file.size > 2_000_000) { setMessage("Choose an image smaller than 2 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === "string") void saveField("image_url", reader.result, "image"); };
+    reader.readAsDataURL(file);
+  };
   return <><PageHead title={titleControl} bar={<nav className="idea-detail-tabs idea-detail-page-menu" aria-label="Idea detail sections">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => { setTab(value); onSectionChange(value); }}>{label}</button>)}</nav>} /><section className="idea-detail">
-    <button className="idea-back project-action-button" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
+    <div className="idea-detail-action-row"><button className="idea-back project-action-button" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>{canWatch && <button className="idea-watch" type="button" aria-pressed={idea.is_watching} onClick={() => void toggleWatching()}><Eye /> {idea.is_watching ? "Watching" : "Watch"}</button>}</div>
     <section className="prospect-summary-grid project-summary-grid idea-summary-grid" aria-label="Idea relationship summary">
       {[["Partners", idea.partner_count], ["Investors", idea.interest_count], ["Watching", idea.watching_count], ["Waitlist", idea.waitlist_count], ["Users", idea.user_count]].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
     </section>
-    <header><div><span>{statusLabel(idea.lifecycle_stage)} · {statusLabel(idea.visibility)}</span><p>{idea.brief || "Add a short basic brief."}</p></div><div className="idea-detail-actions">{canWatch && <button className="idea-watch" type="button" aria-pressed={idea.is_watching} onClick={() => void toggleWatching()}><Eye /> {idea.is_watching ? "Watching" : "Watch"}</button>}{idea.can_edit && <button className="idea-save" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}</div></header>
+    <section className="idea-identity-subheader" aria-label="Idea classification and access">
+      <div><span>Visibility</span><strong>{statusLabel(idea.visibility)}</strong></div>
+      <label><span>Participation</span><select disabled={!idea.can_edit || saving} className={savedField === "participation" ? "is-saved" : ""} value={idea.partnership_status} onChange={(event) => void saveField("partnership_status", event.target.value as IdeaDetail["partnership_status"], "participation")}><option value="closed">Private Team</option><option value="open">Open</option></select></label>
+      <InlineIdeaField label="Industry" value={idea.industry} placeholder="Industry" editable={idea.can_edit} saved={savedField === "industry"} onSave={(value) => saveField("industry", value, "industry")} />
+      <InlineIdeaField label="Category" value={idea.category} placeholder="Category" editable={idea.can_edit} saved={savedField === "category"} onSave={(value) => saveField("category", value, "category")} />
+      <InlineIdeaField label="SubCategory" value={idea.sub_category} placeholder="SubCategory" editable={idea.can_edit} saved={savedField === "subcategory"} onSave={(value) => saveField("sub_category", value, "subcategory")} />
+    </section>
     {message && <p className="ideas-message" role="status">{message}</p>}
-    {tab === "overview" && <Overview idea={idea} update={update} requestChange={requestChange} />}
-    {tab === "business" && <PlanEditor editable={idea.can_edit} title="Business-plan development" intro="Develop the evidence and operating logic needed to turn this idea into a durable business." sections={businessPlanSections} value={idea.business_plan} onChange={(business_plan) => update("business_plan", business_plan)} />}
-    {tab === "financial" && <PlanEditor editable={idea.can_edit} title="Financial development" intro="Record assumptions, sources, budgets, economics, forecasts, scenarios, and funding needs. Every figure remains an estimate until verified." sections={financialPlanSections} value={idea.financial_plan} onChange={(financial_plan) => update("financial_plan", financial_plan)} publicSummary />}
+    {tab === "overview" && <Overview idea={idea} savedField={savedField} saveField={saveField} savePlan={savePlan} saveImage={saveImage} requestChange={requestChange} />}
+    {tab === "business" && <PlanEditor editable={idea.can_edit} title="Business-plan development" intro="Develop the evidence and operating logic needed to turn this idea into a durable business." sections={businessPlanSections} value={idea.business_plan} savedField={savedField} fieldPrefix="business" onSave={(business_plan, field) => savePlan("business_plan", business_plan, field)} />}
+    {tab === "financial" && <PlanEditor editable={idea.can_edit} title="Financial development" intro="Record assumptions, sources, budgets, economics, forecasts, scenarios, and funding needs. Every figure remains an estimate until verified." sections={financialPlanSections} value={idea.financial_plan} savedField={savedField} fieldPrefix="financial" onSave={(financial_plan, field) => savePlan("financial_plan", financial_plan, field)} publicSummary />}
     {tab === "team" && <TeamAccess idea={idea} role={role} reload={load} />}
     {tab === "interest" && <Interest idea={idea} role={role} reload={load} />}
   </section></>;
 }
 
-function Overview({ idea, update, requestChange }: { idea: IdeaDetail; update: <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => void; requestChange: (type: IdeaRequestType) => Promise<void> }) {
+function InlineIdeaField({ label, value, placeholder, editable, multiline = false, saved, onSave }: { label: string; value: string; placeholder: string; editable: boolean; multiline?: boolean; saved: boolean; onSave: (value: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const cancelBlur = useRef(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [editing, value]);
+  const commit = async () => { setEditing(false); const next = draft.trim(); if (next !== value) await onSave(next); };
+  const cancel = () => { cancelBlur.current = true; setDraft(value); setEditing(false); };
+  const keyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (event.key === "Escape") { event.preventDefault(); cancel(); event.currentTarget.blur(); }
+    else if (event.key === "Enter" && (!multiline || !event.shiftKey)) { event.preventDefault(); event.currentTarget.blur(); }
+  };
+  return <label className={`idea-inline-field${saved ? " is-saved" : ""}`}><span>{label}</span>{editing && editable ? multiline
+    ? <textarea aria-label={label} autoFocus rows={4} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={keyDown} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } void commit(); }} />
+    : <input aria-label={label} autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={keyDown} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } void commit(); }} />
+    : <button type="button" disabled={!editable} onClick={() => setEditing(true)}>{value || placeholder}</button>}</label>;
+}
+
+function Overview({ idea, savedField, saveField, savePlan, saveImage, requestChange }: { idea: IdeaDetail; savedField: string; saveField: <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K], field: string) => Promise<void>; savePlan: (key: "business_plan" | "financial_plan", value: Record<string, string>, field: string) => Promise<void>; saveImage: (file?: File) => void; requestChange: (type: IdeaRequestType) => Promise<void> }) {
+  const saveBusinessField = (key: string, value: string, field: string) => savePlan("business_plan", { ...idea.business_plan, [key]: value }, field);
   return <div className="idea-overview">
-    <div className="idea-edit-grid"><label>Basic brief<textarea disabled={!idea.can_edit} rows={3} value={idea.brief} onChange={(event) => update("brief", event.target.value)} /></label><label className="idea-wide">Working description<textarea disabled={!idea.can_edit} rows={6} value={idea.description} onChange={(event) => update("description", event.target.value)} /></label></div>
+    <div className="idea-summary-primary-row"><div className={`idea-image-tile${savedField === "image" ? " is-saved" : ""}`}>{idea.image_url ? <img src={idea.image_url} alt="" /> : <ImageIcon aria-hidden="true" />}{idea.can_edit && <label><ImageIcon aria-hidden="true" /> {idea.image_url ? "Change Image" : "Add Image"}<input type="file" accept="image/*" onChange={(event) => { saveImage(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>}</div><InlineIdeaField label="Basic Brief" value={idea.brief} placeholder="Add a short basic brief." editable={idea.can_edit} multiline saved={savedField === "brief"} onSave={(value) => saveField("brief", value, "brief")} /></div>
+    <div className="idea-problem-solution-row"><InlineIdeaField label="Problem" value={idea.business_plan.problem || ""} placeholder="Describe the problem." editable={idea.can_edit} multiline saved={savedField === "problem"} onSave={(value) => saveBusinessField("problem", value, "problem")} /><InlineIdeaField label="Solution" value={idea.business_plan.solution || ""} placeholder="Describe the solution." editable={idea.can_edit} multiline saved={savedField === "solution"} onSave={(value) => saveBusinessField("solution", value, "solution")} /></div>
+    <InlineIdeaField label="Working Description" value={idea.description} placeholder="Add the working description." editable={idea.can_edit} multiline saved={savedField === "description"} onSave={(value) => saveField("description", value, "description")} />
     {idea.can_edit && <><section className="idea-governance"><h2>Governed lifecycle changes</h2><p>For members, these changes remain pending until an administrator approves them.</p><div>
       <button disabled={["public", "public_requested"].includes(idea.visibility)} onClick={() => void requestChange("public_visibility")}>{idea.visibility === "public" ? "Public" : idea.visibility === "public_requested" ? "Public review pending" : "Request public visibility"}</button>
       <button disabled={idea.lifecycle_stage === "project"} onClick={() => void requestChange("project_conversion")}>{idea.lifecycle_stage === "project" ? "Converted to project" : "Request project conversion"}</button>
       <button disabled={["ready", "review_requested"].includes(idea.investment_readiness)} onClick={() => void requestChange("investment_readiness")}>{idea.investment_readiness === "ready" ? "Investment ready" : idea.investment_readiness === "review_requested" ? "Readiness review pending" : "Request investment-readiness review"}</button>
-    </div></section><section className="idea-settings"><label>Partner participation<select value={idea.partnership_status} onChange={(event) => update("partnership_status", event.target.value as "open" | "closed")}><option value="closed">Private team</option><option value="open">Open to participation requests</option></select></label><label>Potential investment route<select value={idea.investment_path} onChange={(event) => update("investment_path", event.target.value)}><option value="undecided">Undecided</option><option value="crowdfunding">Regulation Crowdfunding</option><option value="accredited_vc">Accredited / VC</option><option value="both">Both routes</option></select></label>{idea.investment_readiness === "ready" && <label className="idea-interest-toggle"><input type="checkbox" checked={idea.accepts_nonbinding_interest} onChange={(event) => update("accepts_nonbinding_interest", event.target.checked)} /> Accept non-binding indications of interest</label>}</section></>}
+    </div></section><section className="idea-settings"><label>Potential investment route<select className={savedField === "investment-path" ? "is-saved" : ""} value={idea.investment_path} onChange={(event) => void saveField("investment_path", event.target.value, "investment-path")}><option value="undecided">Undecided</option><option value="crowdfunding">Regulation Crowdfunding</option><option value="accredited_vc">Accredited / VC</option><option value="both">Both routes</option></select></label>{idea.investment_readiness === "ready" && <label className="idea-interest-toggle"><input type="checkbox" checked={idea.accepts_nonbinding_interest} onChange={(event) => void saveField("accepts_nonbinding_interest", event.target.checked, "investment-interest")} /> Accept non-binding indications of interest</label>}</section></>}
   </div>;
 }
 
-function PlanEditor({ editable, title, intro, sections, value, onChange, publicSummary = false }: { editable: boolean; title: string; intro: string; sections: readonly (readonly [string, string])[]; value: Record<string, string>; onChange: (value: Record<string, string>) => void; publicSummary?: boolean }) {
+function PlanEditor({ editable, title, intro, sections, value, savedField, fieldPrefix, onSave, publicSummary = false }: { editable: boolean; title: string; intro: string; sections: readonly (readonly [string, string])[]; value: Record<string, string>; savedField: string; fieldPrefix: string; onSave: (value: Record<string, string>, field: string) => Promise<void>; publicSummary?: boolean }) {
   const allSections = publicSummary ? [...sections, ["publicSummary", "Member-facing financial potential summary"] as const] : sections;
-  return <div className="plan-editor"><header><h2>{title}</h2><p>{intro}</p></header>{allSections.map(([key, label]) => <label key={key}><span>{label}</span><textarea disabled={!editable} rows={key === "publicSummary" ? 4 : 7} placeholder={editable ? `Develop ${label.toLowerCase()}…` : "Not yet published."} value={value[key] || ""} onChange={(event) => onChange({ ...value, [key]: event.target.value })} /></label>)}</div>;
+  return <div className="plan-editor"><header><h2>{title}</h2><p>{intro}</p></header>{allSections.map(([key, label]) => <InlineIdeaField key={key} label={label} value={value[key] || ""} placeholder={editable ? `Develop ${label.toLowerCase()}…` : "Not yet published."} editable={editable} multiline saved={savedField === `${fieldPrefix}-${key}`} onSave={(next) => onSave({ ...value, [key]: next }, `${fieldPrefix}-${key}`)} />)}</div>;
 }
 
 function TeamAccess({ idea, role, reload }: { idea: IdeaDetail; role: string; reload: () => Promise<void> }) {
