@@ -16,11 +16,11 @@ const pageMenuLabels: Record<string, string> = {
   Communication: 'Communication',
 }
 
-export default function PageHead({ title, bar }: { title: string; intro?: string; bar?: ReactNode }) {
+export default function PageHead({ title, bar }: { title: ReactNode; intro?: string; bar?: ReactNode }) {
   return <>
     <div className="member-page-freeze page-head-freeze">
       <header className="member-page-head"><h1>{title}</h1></header>
-      {bar || <div className="structured-page-header"><span>{pageMenuLabels[title] || title}</span></div>}
+      {bar || <div className="structured-page-header"><span>{typeof title === 'string' ? (pageMenuLabels[title] || title) : ''}</span></div>}
     </div>
     <div className="page-head-freeze-spacer" aria-hidden="true" />
   </>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Eye, Plus, ShieldCheck, X } from "lucide-react";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
@@ -40,6 +40,7 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   const [sort, setSort] = useState<{ key: IdeaSortKey; direction: "asc" | "desc" }>({ key: "updated", direction: "desc" });
   const [message, setMessage] = useState("Loading ideas…");
   const [creating, setCreating] = useState(false);
+  const [createdIdeaId, setCreatedIdeaId] = useState("");
   const load = useCallback(async () => {
     try {
       const data = await ideasRequest("/api/ideas");
@@ -66,13 +67,15 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
   }).map(({ idea }) => idea), [ideas, mode, sort]);
-  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} onBack={() => { setSelectedId(""); void load(); }} />;
+  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} startInTitleEdit={selectedId === createdIdeaId} onBack={() => { setSelectedId(""); setCreatedIdeaId(""); void load(); }} />;
   const summary = { mine: ideas.filter((idea) => idea.is_owner).length, partner: ideas.filter((idea) => idea.is_partner).length, investor: ideas.filter((idea) => idea.is_investor).length, watching: ideas.filter((idea) => idea.is_watching).length, public: ideas.filter((idea) => idea.visibility === "public").length };
   const createIdea = async () => {
-    const title = window.prompt("Idea name");
-    if (!title?.trim()) return;
     setCreating(true);
-    try { const data = await ideasRequest("/api/ideas", { method: "POST", body: JSON.stringify({ title }) }); setSelectedId(data.idea.id); }
+    try {
+      const data = await ideasRequest("/api/ideas", { method: "POST", body: JSON.stringify({ title: "Idea Title" }) });
+      setCreatedIdeaId(data.idea.id);
+      setSelectedId(data.idea.id);
+    }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not create the idea."); }
     finally { setCreating(false); }
   };
@@ -124,20 +127,50 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   </>;
 }
 
-function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string; onBack: () => void }) {
+function IdeaWorkspace({ ideaId, role, startInTitleEdit, onBack }: { ideaId: string; role: string; startInTitleEdit: boolean; onBack: () => void }) {
   const [idea, setIdea] = useState<IdeaDetail | null>(null);
   const [tab, setTab] = useState<"overview" | "business" | "financial" | "team" | "interest">("overview");
   const [message, setMessage] = useState("Loading idea…");
   const [saving, setSaving] = useState(false);
-  const load = useCallback(async () => { try { const data = await ideasRequest(`/api/ideas/${ideaId}`); setIdea(data.idea); setMessage(""); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the idea."); } }, [ideaId]);
+  const [editingTitle, setEditingTitle] = useState(startInTitleEdit);
+  const [persistedTitle, setPersistedTitle] = useState("Idea Title");
+  const [titleSaved, setTitleSaved] = useState(false);
+  const cancelTitleBlur = useRef(false);
+  const titleSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const load = useCallback(async () => { try { const data = await ideasRequest(`/api/ideas/${ideaId}`); setIdea(data.idea); setPersistedTitle(data.idea.title); setMessage(""); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the idea."); } }, [ideaId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => () => { if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current); }, []);
   const update = <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => setIdea((current) => current ? { ...current, [key]: value } : current);
   const save = async () => {
     if (!idea?.can_edit) return;
     setSaving(true); setMessage("Saving…");
-    try { await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify({ title: idea.title, brief: idea.brief, description: idea.description, partnershipStatus: idea.partnership_status, investmentPath: idea.investment_path, acceptsNonbindingInterest: idea.accepts_nonbinding_interest, businessPlan: idea.business_plan, financialPlan: idea.financial_plan }) }); setMessage("Saved"); setTimeout(() => setMessage(""), 1000); }
+    try { await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify({ title: idea.title, brief: idea.brief, description: idea.description, partnershipStatus: idea.partnership_status, investmentPath: idea.investment_path, acceptsNonbindingInterest: idea.accepts_nonbinding_interest, businessPlan: idea.business_plan, financialPlan: idea.financial_plan }) }); setPersistedTitle(idea.title); setMessage("Saved"); setTimeout(() => setMessage(""), 1000); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not save."); }
     finally { setSaving(false); }
+  };
+  const saveTitle = async () => {
+    if (!idea?.can_edit || saving) return;
+    const title = idea.title.trim() || "Idea Title";
+    const nextIdea = { ...idea, title };
+    setIdea(nextIdea);
+    setSaving(true);
+    try {
+      await ideasRequest(`/api/ideas/${idea.id}`, { method: "PATCH", body: JSON.stringify({ title, brief: idea.brief, description: idea.description, partnershipStatus: idea.partnership_status, investmentPath: idea.investment_path, acceptsNonbindingInterest: idea.accepts_nonbinding_interest, businessPlan: idea.business_plan, financialPlan: idea.financial_plan }) });
+      setPersistedTitle(title);
+      setEditingTitle(false);
+      setTitleSaved(true);
+      if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current);
+      titleSaveTimer.current = setTimeout(() => setTitleSaved(false), 1000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save the title.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const cancelTitleEdit = () => {
+    cancelTitleBlur.current = true;
+    update("title", persistedTitle);
+    setEditingTitle(false);
   };
   const requestChange = async (requestType: IdeaRequestType) => {
     if (!idea) return;
@@ -151,7 +184,8 @@ function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string;
   };
   if (!idea) return <><PageHead title="Ideas" /><section className="idea-detail"><button className="idea-back" onClick={onBack}><ArrowLeft /> All Ideas</button><p>{message}</p></section></>;
   const tabs = [["overview", "Overview"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
-  return <><PageHead title={idea.title} bar={<nav className="structured-page-header ideas-page-menu" aria-label="Idea detail menu"><button type="button" onClick={onBack}>Ideas</button><i>/</i><button type="button" className="active">Details</button></nav>} /><section className="idea-detail">
+  const titleControl = idea.can_edit ? editingTitle ? <input className="idea-page-title-editor" aria-label="Idea title" value={idea.title} autoFocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => update("title", event.target.value)} onBlur={() => { if (cancelTitleBlur.current) { cancelTitleBlur.current = false; return; } void saveTitle(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); cancelTitleEdit(); event.currentTarget.blur(); } }} /> : <button className={`idea-page-title${titleSaved ? " is-saved" : ""}`} type="button" onClick={() => setEditingTitle(true)}>{idea.title}</button> : <span className="idea-page-title-readonly">{idea.title}</span>;
+  return <><PageHead title={titleControl} bar={<nav className="structured-page-header ideas-page-menu" aria-label="Idea detail menu"><button type="button" onClick={onBack}>Ideas</button><i>/</i><button type="button" className="active">Details</button></nav>} /><section className="idea-detail">
     <button className="idea-back" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
     <header><div><span>{statusLabel(idea.lifecycle_stage)} · {statusLabel(idea.visibility)}</span><p>{idea.brief || "Add a short basic brief."}</p></div><div className="idea-detail-actions">{role !== "client" && <button className="idea-watch" type="button" aria-pressed={idea.is_watching} onClick={() => void toggleWatching()}><Eye /> {idea.is_watching ? "Watching" : "Watch"}</button>}{idea.can_edit && <button className="idea-save" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}</div></header>
     <nav className="idea-detail-tabs">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => setTab(value)}>{label}</button>)}</nav>
@@ -166,7 +200,7 @@ function IdeaWorkspace({ ideaId, role, onBack }: { ideaId: string; role: string;
 
 function Overview({ idea, update, requestChange }: { idea: IdeaDetail; update: <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => void; requestChange: (type: IdeaRequestType) => Promise<void> }) {
   return <div className="idea-overview">
-    <div className="idea-edit-grid"><label>Idea name<input disabled={!idea.can_edit} value={idea.title} onChange={(event) => update("title", event.target.value)} /></label><label>Basic brief<textarea disabled={!idea.can_edit} rows={3} value={idea.brief} onChange={(event) => update("brief", event.target.value)} /></label><label className="idea-wide">Working description<textarea disabled={!idea.can_edit} rows={6} value={idea.description} onChange={(event) => update("description", event.target.value)} /></label></div>
+    <div className="idea-edit-grid"><label>Basic brief<textarea disabled={!idea.can_edit} rows={3} value={idea.brief} onChange={(event) => update("brief", event.target.value)} /></label><label className="idea-wide">Working description<textarea disabled={!idea.can_edit} rows={6} value={idea.description} onChange={(event) => update("description", event.target.value)} /></label></div>
     {idea.can_edit && <><section className="idea-governance"><h2>Governed lifecycle changes</h2><p>For members, these changes remain pending until an administrator approves them.</p><div>
       <button disabled={["public", "public_requested"].includes(idea.visibility)} onClick={() => void requestChange("public_visibility")}>{idea.visibility === "public" ? "Public" : idea.visibility === "public_requested" ? "Public review pending" : "Request public visibility"}</button>
       <button disabled={idea.lifecycle_stage === "project"} onClick={() => void requestChange("project_conversion")}>{idea.lifecycle_stage === "project" ? "Converted to project" : "Request project conversion"}</button>

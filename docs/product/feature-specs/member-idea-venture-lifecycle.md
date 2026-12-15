@@ -93,6 +93,8 @@ Every number must be described as an assumption, estimate, target, scenario, or 
 ## Acceptance criteria
 
 - Members can create, update, and view their own private ideas.
+- Selecting **+ Idea** creates a private idea immediately with the temporary title **Idea Title**, opens its Idea / Project Details workspace, and focuses and selects that title for replacement without a browser prompt.
+- The Idea / Project Details title uses the shared inline-edit contract for authorized owners and administrators: click to edit, Enter or focus loss saves, Escape cancels, hover is light gray, and a successful save flashes green for one second. Read-only roles see the same title without an editing control.
 - Idea creation automatically creates an owner-led Team.
 - Administrators can see every idea and all pending governance requests.
 - Public visibility, project conversion, and investment readiness requested by a member remain pending until administrator approval.
