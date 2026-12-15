@@ -49,6 +49,12 @@ Authenticated application roles are `client`, `member`, and `admin`; roles never
 
 To bootstrap the first administrator, set `OSAI_BOOTSTRAP_ADMIN_USER_IDS` to the immutable Clerk/application identity ID, never an email address. After the profile signs in, administrators can manage subsequent roles through **Users**.
 
+## Profile name updates
+
+Authenticated users update their first and last names through the protected `PATCH /api/profile` server route. The browser must not update Clerk profile fields directly. The route validates the active Clerk session, resolves the actual OSai application profile, updates the matching Clerk user through the backend API, and then synchronizes `user_profiles.display_name` by immutable application identity ID. A successful update records a `profile.name_updated` audit event.
+
+Profile updates are disabled while an administrator is using **View As**. The preview is read-only and must never mutate either the selected user's Clerk identity or OSai application profile. If the Clerk update succeeds but the Neon synchronization is temporarily unavailable, the next authenticated profile reconciliation restores `display_name` from Clerk.
+
 ## Verification
 
 - Run lint and a production Next.js build.
@@ -58,3 +64,5 @@ To bootstrap the first administrator, set `OSAI_BOOTSTRAP_ADMIN_USER_IDS` to the
 - Verify an account created on another Orbit Systems site cannot silently authenticate here.
 - Verify Sophia action approval cannot create a Clerk session or bypass any existing access gate.
 - Verify `/admin/passkeys` accepts only a Google ID token independently approved by Sophia and never treats a Clerk or Neon role as sufficient for protected telephone-action enrollment.
+- Verify a signed-in user can update first and last name, the change appears in both Clerk and `user_profiles.display_name`, and a `profile.name_updated` audit event is recorded.
+- Verify profile updates are rejected while **View As** is enabled.

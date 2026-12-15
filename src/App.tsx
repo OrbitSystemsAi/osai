@@ -5797,7 +5797,14 @@ function ProfilePage({ identity, role, onSaved }: { identity: MemberIdentity; ro
     }
     const name = `${first} ${last}`;
     try {
-      await user?.update({ firstName: first, lastName: last });
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName: first, lastName: last }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "We could not save your name. Please try again.");
+      await user?.reload();
     } catch (profileError) {
       setStatus("error");
       setMessage(profileError instanceof Error ? profileError.message : "We could not save your name. Please try again.");
