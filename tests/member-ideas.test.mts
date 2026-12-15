@@ -11,6 +11,7 @@ test("private ideas stay limited to owners, admins, and team members", () => {
 
 test("only approved public visibility exposes an idea broadly", () => {
   assert.equal(canSeeIdea({ role: "member", ownerAuthUserId: "owner", authUserId: "other", visibility: "public_requested" }), false);
+  assert.equal(canSeeIdea({ role: "member", ownerAuthUserId: "owner", authUserId: "other", visibility: "private_requested" }), false);
   assert.equal(canSeeIdea({ role: "member", ownerAuthUserId: "owner", authUserId: "other", visibility: "public" }), true);
 });
 

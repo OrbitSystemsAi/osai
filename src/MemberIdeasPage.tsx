@@ -228,6 +228,12 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
     try { await ideasRequest(`/api/ideas/${idea.id}/requests`, { method: "POST", body: JSON.stringify({ requestType }) }); setMessage(role === "admin" ? "Change approved." : "Request sent for administrator approval."); await load(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not send the request."); }
   };
+  const changeVisibility = async (visibility: "private" | "public") => {
+    if (!idea) return;
+    const currentTarget = idea.visibility === "public" || idea.visibility === "public_requested" ? "public" : "private";
+    if (visibility === currentTarget) return;
+    await requestChange(visibility === "public" ? "public_visibility" : "private_visibility");
+  };
   const toggleWatching = async () => {
     if (!idea) return;
     try { await ideasRequest(`/api/ideas/${idea.id}/watch`, { method: "PATCH", body: JSON.stringify({ watching: !idea.is_watching }) }); setMessage(idea.is_watching ? "Removed from Watching." : "Added to Watching."); await load(); }
@@ -252,7 +258,7 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
       {[["Partners", idea.partner_count], ["Investors", idea.interest_count], ["Watching", idea.watching_count], ["Waitlist", idea.waitlist_count], ["Users", idea.user_count]].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
     </section>
     <section className="idea-identity-subheader" aria-label="Idea classification and access">
-      <div><span>Visibility</span><strong>{statusLabel(idea.visibility)}</strong></div>
+      <label><span>Visibility</span><select aria-label="Visibility" disabled={!idea.can_edit || saving || idea.visibility.endsWith("_requested")} value={idea.visibility === "public" || idea.visibility === "public_requested" ? "public" : "private"} onChange={(event) => void changeVisibility(event.target.value as "private" | "public")}><option value="private">{idea.visibility === "private_requested" ? "Private — approval pending" : "Private"}</option><option value="public">{idea.visibility === "public_requested" ? "Public — approval pending" : "Public"}</option></select></label>
       <label><span>Participation</span><select disabled={!idea.can_edit || saving} className={savedField === "participation" ? "is-saved" : ""} value={idea.partnership_status} onChange={(event) => void saveField("partnership_status", event.target.value as IdeaDetail["partnership_status"], "participation")}><option value="closed">Private Team</option><option value="open">Open</option></select></label>
       <InlineIdeaField label="Industry" value={idea.industry} placeholder="Industry" editable={idea.can_edit} saved={savedField === "industry"} onSave={(value) => saveField("industry", value, "industry")} />
       <InlineIdeaField label="Category" value={idea.category} placeholder="Category" editable={idea.can_edit} saved={savedField === "category"} onSave={(value) => saveField("category", value, "category")} />
@@ -291,7 +297,6 @@ function Overview({ idea, savedField, saveField, savePlan, saveImage, requestCha
     <div className="idea-problem-solution-row"><InlineIdeaField label="Problem" value={idea.business_plan.problem || ""} placeholder="Describe the problem." editable={idea.can_edit} multiline saved={savedField === "problem"} onSave={(value) => saveBusinessField("problem", value, "problem")} /><InlineIdeaField label="Solution" value={idea.business_plan.solution || ""} placeholder="Describe the solution." editable={idea.can_edit} multiline saved={savedField === "solution"} onSave={(value) => saveBusinessField("solution", value, "solution")} /></div>
     <InlineIdeaField label="Working Description" value={idea.description} placeholder="Add the working description." editable={idea.can_edit} multiline saved={savedField === "description"} onSave={(value) => saveField("description", value, "description")} />
     {idea.can_edit && <><section className="idea-governance"><h2>Governed lifecycle changes</h2><p>For members, these changes remain pending until an administrator approves them.</p><div>
-      <button disabled={["public", "public_requested"].includes(idea.visibility)} onClick={() => void requestChange("public_visibility")}>{idea.visibility === "public" ? "Public" : idea.visibility === "public_requested" ? "Public review pending" : "Request public visibility"}</button>
       <button disabled={idea.lifecycle_stage === "project"} onClick={() => void requestChange("project_conversion")}>{idea.lifecycle_stage === "project" ? "Converted to project" : "Request project conversion"}</button>
       <button disabled={["ready", "review_requested"].includes(idea.investment_readiness)} onClick={() => void requestChange("investment_readiness")}>{idea.investment_readiness === "ready" ? "Investment ready" : idea.investment_readiness === "review_requested" ? "Readiness review pending" : "Request investment-readiness review"}</button>
     </div></section><section className="idea-settings"><label>Potential investment route<select className={savedField === "investment-path" ? "is-saved" : ""} value={idea.investment_path} onChange={(event) => void saveField("investment_path", event.target.value, "investment-path")}><option value="undecided">Undecided</option><option value="crowdfunding">Regulation Crowdfunding</option><option value="accredited_vc">Accredited / VC</option><option value="both">Both routes</option></select></label>{idea.investment_readiness === "ready" && <label className="idea-interest-toggle"><input type="checkbox" checked={idea.accepts_nonbinding_interest} onChange={(event) => void saveField("accepts_nonbinding_interest", event.target.checked, "investment-interest")} /> Accept non-binding indications of interest</label>}</section></>}

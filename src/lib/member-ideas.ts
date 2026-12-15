@@ -1,4 +1,4 @@
-export const ideaRequestTypes = ["public_visibility", "project_conversion", "investment_readiness"] as const;
+export const ideaRequestTypes = ["public_visibility", "private_visibility", "project_conversion", "investment_readiness"] as const;
 export type IdeaRequestType = (typeof ideaRequestTypes)[number];
 
 export const businessPlanSections = [
@@ -14,7 +14,7 @@ export const financialPlanSections = [
 ] as const;
 
 export function ideaRequestLabel(type: IdeaRequestType) {
-  return type === "public_visibility" ? "Public visibility" : type === "project_conversion" ? "Project conversion" : "Investment readiness";
+  return type === "public_visibility" ? "Public visibility" : type === "private_visibility" ? "Private visibility" : type === "project_conversion" ? "Project conversion" : "Investment readiness";
 }
 
 export function canRequestIdeaChange(input: { role: string; ownerAuthUserId: string; authUserId: string }) {

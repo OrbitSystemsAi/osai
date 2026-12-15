@@ -11,6 +11,10 @@ export async function approveMemberIdeaChange(
     await sql`UPDATE member_ideas SET visibility = 'public', updated_by = ${actorId}, updated_at = now() WHERE id = ${ideaId}::uuid`
     return
   }
+  if (requestType === 'private_visibility') {
+    await sql`UPDATE member_ideas SET visibility = 'private', updated_by = ${actorId}, updated_at = now() WHERE id = ${ideaId}::uuid`
+    return
+  }
   if (requestType === 'investment_readiness') {
     await sql`UPDATE member_ideas SET investment_readiness = 'ready', accepts_nonbinding_interest = true, updated_by = ${actorId}, updated_at = now() WHERE id = ${ideaId}::uuid`
     return

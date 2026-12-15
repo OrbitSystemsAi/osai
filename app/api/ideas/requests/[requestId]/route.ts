@@ -21,6 +21,7 @@ export async function PATCH(request: Request, context: RouteContext<'/api/ideas/
       await approveMemberIdeaChange(sql, String(governance.idea_id), String(governance.request_type), actor.authUserId)
     } else {
       if (governance.request_type === 'public_visibility') await sql`UPDATE member_ideas SET visibility = 'public_declined', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${governance.idea_id}`
+      if (governance.request_type === 'private_visibility') await sql`UPDATE member_ideas SET visibility = 'public', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${governance.idea_id}`
       if (governance.request_type === 'investment_readiness') await sql`UPDATE member_ideas SET investment_readiness = 'declined', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${governance.idea_id}`
     }
     await sql`UPDATE member_idea_requests SET status = ${decision}, decided_by = ${actor.authUserId}, decision_note = ${String(body.note || '').trim().slice(0, 4000)}, decided_at = now(), updated_at = now() WHERE id = ${requestId}::uuid`

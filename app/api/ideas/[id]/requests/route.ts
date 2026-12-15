@@ -33,6 +33,7 @@ export async function POST(request: Request, context: RouteContext<'/api/ideas/[
       RETURNING id, status
     `
     if (requestType === 'public_visibility') await sql`UPDATE member_ideas SET visibility = 'public_requested', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${id}::uuid`
+    if (requestType === 'private_visibility') await sql`UPDATE member_ideas SET visibility = 'private_requested', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${id}::uuid`
     if (requestType === 'investment_readiness') await sql`UPDATE member_ideas SET investment_readiness = 'review_requested', updated_by = ${actor.authUserId}, updated_at = now() WHERE id = ${id}::uuid`
     await sql`INSERT INTO audit_events (actor_auth_user_id, action, target_type, target_id, metadata)
       VALUES (${actor.authUserId}, 'member_idea.change_requested', 'member_idea', ${id}, ${JSON.stringify({ requestType })}::jsonb)`
