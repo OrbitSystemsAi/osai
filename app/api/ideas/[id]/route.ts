@@ -46,7 +46,17 @@ async function loadIdea(id: string, authUserId: string, isAdmin: boolean) {
         JOIN user_profiles profile ON profile.auth_user_id = participation.requester_auth_user_id
         WHERE participation.idea_id = idea.id), '[]'::jsonb) AS participation_requests,
       coalesce((SELECT count(*)::int FROM member_idea_interest_expressions interest
-        WHERE interest.idea_id = idea.id AND interest.status = 'active'), 0) AS interest_count
+        WHERE interest.idea_id = idea.id AND interest.status = 'active'), 0) AS interest_count,
+      coalesce((SELECT count(*)::int FROM venture_teams team
+        JOIN venture_team_members member ON member.team_id = team.id
+        WHERE team.member_idea_id = idea.id AND member.team_role <> 'primary_owner'), 0) AS partner_count,
+      coalesce((SELECT count(*)::int FROM member_idea_watches watch
+        WHERE watch.idea_id = idea.id), 0) AS watching_count,
+      coalesce((SELECT count(*)::int FROM member_idea_participation_requests participation
+        WHERE participation.idea_id = idea.id AND participation.status IN ('pending_owner', 'pending_admin')), 0) AS waitlist_count,
+      coalesce((SELECT count(*)::int FROM venture_teams team
+        JOIN venture_team_members member ON member.team_id = team.id
+        WHERE team.member_idea_id = idea.id), 0) AS user_count
     FROM member_ideas idea
     JOIN user_profiles owner ON owner.auth_user_id = idea.owner_auth_user_id
     LEFT JOIN projects project ON project.id = idea.project_id

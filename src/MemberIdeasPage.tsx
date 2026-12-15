@@ -16,7 +16,7 @@ type IdeaListItem = {
 type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; request_type: IdeaRequestType; status: string; requester_name?: string; request_note: string; created_at: string };
 type TeamMember = { id: string; authUserId: string; name: string; teamRole: VentureTeamRole; decisionAuthority: string; participationScope: string; proposedIpTreatment: string };
 type ParticipationRequest = { id: string; requesterName: string; requestedRole: VentureTeamRole; offer: string; experience: string; availability: string; ownershipExpectation: string; status: string; createdAt: string };
-type IdeaDetail = IdeaListItem & { business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number };
+type IdeaDetail = IdeaListItem & { business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
 type IdeaSortKey = "name" | "stage" | "owner" | "visibility" | "partners" | "team" | "investment" | "updated";
 
 async function ideasRequest(path: string, init?: RequestInit) {
@@ -183,12 +183,14 @@ function IdeaWorkspace({ ideaId, role, startInTitleEdit, onBack }: { ideaId: str
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not update Watching."); }
   };
   if (!idea) return <><PageHead title="Ideas" /><section className="idea-detail"><button className="idea-back" onClick={onBack}><ArrowLeft /> All Ideas</button><p>{message}</p></section></>;
-  const tabs = [["overview", "Overview"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
+  const tabs = [["overview", "Summary"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
   const titleControl = idea.can_edit ? editingTitle ? <input className="idea-page-title-editor" aria-label="Idea title" value={idea.title} autoFocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => update("title", event.target.value)} onBlur={() => { if (cancelTitleBlur.current) { cancelTitleBlur.current = false; return; } void saveTitle(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); cancelTitleEdit(); event.currentTarget.blur(); } }} /> : <button className={`idea-page-title${titleSaved ? " is-saved" : ""}`} type="button" onClick={() => setEditingTitle(true)}>{idea.title}</button> : <span className="idea-page-title-readonly">{idea.title}</span>;
-  return <><PageHead title={titleControl} bar={<nav className="structured-page-header ideas-page-menu" aria-label="Idea detail menu"><button type="button" onClick={onBack}>Ideas</button><i>/</i><button type="button" className="active">Details</button></nav>} /><section className="idea-detail">
-    <button className="idea-back" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
+  return <><PageHead title={titleControl} bar={<nav className="idea-detail-tabs idea-detail-page-menu" aria-label="Idea detail sections">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => setTab(value)}>{label}</button>)}</nav>} /><section className="idea-detail">
+    <button className="idea-back project-action-button" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
+    <section className="prospect-summary-grid project-summary-grid idea-summary-grid" aria-label="Idea relationship summary">
+      {[["Partners", idea.partner_count], ["Investors", idea.interest_count], ["Watching", idea.watching_count], ["Waitlist", idea.waitlist_count], ["Users", idea.user_count]].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+    </section>
     <header><div><span>{statusLabel(idea.lifecycle_stage)} · {statusLabel(idea.visibility)}</span><p>{idea.brief || "Add a short basic brief."}</p></div><div className="idea-detail-actions">{role !== "client" && <button className="idea-watch" type="button" aria-pressed={idea.is_watching} onClick={() => void toggleWatching()}><Eye /> {idea.is_watching ? "Watching" : "Watch"}</button>}{idea.can_edit && <button className="idea-save" type="button" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}</div></header>
-    <nav className="idea-detail-tabs">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => setTab(value)}>{label}</button>)}</nav>
     {message && <p className="ideas-message" role="status">{message}</p>}
     {tab === "overview" && <Overview idea={idea} update={update} requestChange={requestChange} />}
     {tab === "business" && <PlanEditor editable={idea.can_edit} title="Business-plan development" intro="Develop the evidence and operating logic needed to turn this idea into a durable business." sections={businessPlanSections} value={idea.business_plan} onChange={(business_plan) => update("business_plan", business_plan)} />}
