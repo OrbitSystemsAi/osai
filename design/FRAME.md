@@ -3,8 +3,8 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.8
-Last Updated: 2026-12-14
+Version: 1.9
+Last Updated: 2026-12-15
 
 ## Frame Strategy
 
@@ -130,6 +130,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - The desktop Directory frame uses one shared 40 px right boundary and never permits document-level horizontal scrolling.
 - Every authenticated role uses the same page-title, menu-row, divider, action-space, summary-tile, and body-subheader geometry. Role-specific authorization changes content, never the frame.
 - Every new feature and layout change must document and verify its behavior for administrators, members, clients, authorized project or Team participants, and unauthenticated users where applicable.
+- Administrator **View As** is a navigation-role preview, never account impersonation: the selected user supplies only the role whose menu is previewed, while the signed-in administrator remains the authenticated actor for every server request and authorization decision. Selecting a target does not enable the preview. The persistent sidebar toggle directly above Admin enables or disables it and remains available in both states.
 
 ## Open Decisions
 
@@ -141,6 +142,10 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - Authenticated frame and responsive rules in `src/styles.css`.
 
 ## Change History
+
+### 2026-12-15
+
+- Added the administrator-only View As configuration tab and persistent sidebar toggle. Configuration saves a user-derived role without changing the current view; enabling the toggle previews that role's navigation while preserving administrator identity, authorization, audit attribution, and a visible escape control.
 
 ### 2026-12-14
 

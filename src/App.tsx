@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, Lightbulb, LockKeyhole, Mail, Menu, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, BellRing, BookOpen, CalendarDays, Check, ChevronRight, CircleHelp, Clock3, Cable, Eye, FileCheck2, FileText, FlaskConical, FolderKanban, Hourglass, KeyRound, Layers3, LayoutDashboard, Lightbulb, LockKeyhole, Mail, Menu, DollarSign, ImageIcon, ListTodo, MessageSquareText, Orbit, Pencil, Plus, Search, Send, LogOut, ShieldCheck, Tags, Target, Trash2, TrendingUp, Upload, User, UserCog, Users, Wrench, X } from "lucide-react";
 import AuthPage from "./AuthPage";
 import legalPoliciesData from "./legalPolicies.json";
 import { formatUsPhoneInput, normalizeUsPhone, normalizeWebsiteUrl } from "./lib/prospect-contact";
@@ -56,7 +56,9 @@ const adminNav: MemberNavItem[] = [
   { slug: "admin-legal", label: "Legal", icon: FileCheck2 },
   { slug: "admin-beta", label: "Beta", icon: FlaskConical },
   { slug: "admin-communication", label: "Communication", icon: MessageSquareText },
+  { slug: "admin-view-as", label: "View As", icon: Eye },
 ];
+type ViewAsTarget = { authUserId: string; displayName: string; role: AccountRole };
 
 type Milestone = {
   id: string;
@@ -6320,6 +6322,19 @@ function AdminHeaderNav({ active, onNavigate }: { active: string; onNavigate: (s
     </nav>
   );
 }
+function AdminViewAsPage({ selected, onSelect }: { selected: ViewAsTarget | null; onSelect: (target: ViewAsTarget) => void }) {
+  const [profiles, setProfiles] = useState<AdminProfile[]>([]);
+  const [roleFilter, setRoleFilter] = useState<AccountRole>(selected?.role || "member");
+  const [message, setMessage] = useState("Loading users…");
+  useEffect(() => { adminRequest("/api/admin/profiles").then((data) => { setProfiles(data.profiles); setMessage(""); }).catch(() => setMessage("Could not load users.")); }, []);
+  const visible = profiles.filter((profile) => profile.role === roleFilter);
+  return <section className="view-as-page">
+    <div className="view-as-intro"><h2>Choose a role preview user</h2><p>Selecting a user saves the role used by the sidebar toggle. It does not enable the preview or impersonate the user.</p></div>
+    <div className="view-as-role-filter" role="group" aria-label="Filter users by role">{(["client", "member", "admin"] as AccountRole[]).map((candidate) => <button type="button" className={roleFilter === candidate ? "active" : undefined} aria-pressed={roleFilter === candidate} onClick={() => setRoleFilter(candidate)} key={candidate}>{accountRoleLabels[candidate]}</button>)}</div>
+    {selected && <p className="view-as-selection"><strong>Saved preview:</strong> {selected.displayName} · {accountRoleLabels[selected.role]}</p>}
+    {message ? <p className="view-as-message" role="status">{message}</p> : <div className="view-as-user-list" role="list">{visible.map((profile) => { const active = selected?.authUserId === profile.auth_user_id; return <button type="button" role="listitem" className={active ? "selected" : undefined} onClick={() => onSelect({ authUserId: profile.auth_user_id, displayName: profile.display_name, role: profile.role })} key={profile.auth_user_id}><span><strong>{profile.display_name}</strong><small>{profile.email}</small></span><span>{active ? "Selected" : "Select"}</span></button>; })}{!visible.length && <p className="view-as-message">No users are available for this role.</p>}</div>}
+  </section>;
+}
 function MemberHub() {
   const { user } = useUser();
   const { signOut } = useClerk();
@@ -6339,6 +6354,8 @@ function MemberHub() {
   const [navOpen, setNavOpen] = useState(false);
   const [identity, setIdentity] = useState<MemberIdentity>(() => identityFromUser());
   const [role, setRole] = useState<AccountRole>("client");
+  const [viewAsTarget, setViewAsTarget] = useState<ViewAsTarget | null>(null);
+  const [viewAsEnabled, setViewAsEnabled] = useState(false);
   useEffect(() => {
     if (window.location.pathname === "/member/pulse" || window.location.pathname === "/member/pulse/editor") window.history.replaceState({}, "", "/member/ideas");
     const onPop = () => {
@@ -6359,6 +6376,13 @@ function MemberHub() {
       }
     }).catch(() => undefined);
   }, [user]);
+  useEffect(() => {
+    if (role !== "admin" || !identity.id) return;
+    try { const value = window.localStorage.getItem(`osai:view-as:${identity.id}`); const saved = value ? JSON.parse(value) as { target?: ViewAsTarget; enabled?: boolean } : {}; setViewAsTarget(saved.target || null); setViewAsEnabled(Boolean(saved.enabled && saved.target)); }
+    catch { setViewAsTarget(null); setViewAsEnabled(false); }
+  }, [identity.id, role]);
+  const persistViewAs = (target: ViewAsTarget | null, enabled: boolean) => { if (identity.id) window.localStorage.setItem(`osai:view-as:${identity.id}`, JSON.stringify({ target, enabled })); };
+  const selectViewAsTarget = (target: ViewAsTarget) => { setViewAsTarget(target); persistViewAs(target, viewAsEnabled); };
   const navigate = (slug: string) => {
     window.history.pushState({}, "", slug === "pulse-editor" ? "/member/pulse/editor" : `/member/${slug}`);
     setPage(slug);
@@ -6420,10 +6444,12 @@ function MemberHub() {
       "admin-teams": <AdminSectionPage title="Teams" description="Organize project teams and review their membership." />,
       "admin-roles": <AdminSectionPage title="Roles" description="Review administrative and project role definitions." />,
       "admin-communication": <AdminSectionPage title="Communication" description="Manage administrative communication workflows." />,
+      "admin-view-as": <AdminViewAsPage selected={viewAsTarget} onSelect={selectViewAsTarget} />,
     } : {}),
   };
   const adminPrimaryNav = memberNav.filter(({ slug }) => !["legal", "beta-programs"].includes(slug));
-  const visibleNav = role === "admin"
+  const previewRole = role === "admin" && viewAsEnabled && viewAsTarget ? viewAsTarget.role : role;
+  const visibleNav = role === "admin" && previewRole === "admin"
     ? [
         ...adminPrimaryNav.filter(({ slug }) => slug === "ideas"),
         ...adminPrimaryNav.filter(({ slug }) => slug === "projects"),
@@ -6464,6 +6490,9 @@ function MemberHub() {
               {count ? <b>{count}</b> : null}
             </a>
           ))}
+          {role === "admin" && (
+            <button className={`sidebar-view-as-toggle${viewAsEnabled ? " active" : ""}`} type="button" aria-pressed={viewAsEnabled} onClick={() => { if (!viewAsTarget) { navigate("admin-view-as"); return; } const next = !viewAsEnabled; setViewAsEnabled(next); persistViewAs(viewAsTarget, next); }}><Eye /><span>{viewAsTarget ? `View As: ${accountRoleLabels[viewAsTarget.role]}` : "View As"}</span></button>
+          )}
           {role === "admin" && (
             <a href="/member/admin-profile" className={isAdminPage ? "active sidebar-admin-link" : "sidebar-admin-link"} onClick={(event) => { event.preventDefault(); navigate("admin-profile"); }}>
               <UserCog />
