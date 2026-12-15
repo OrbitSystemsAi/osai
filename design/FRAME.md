@@ -3,7 +3,7 @@
 ## Status
 
 Project: OSai website and authenticated hub
-Version: 1.9
+Version: 1.10
 Last Updated: 2026-12-15
 
 ## Frame Strategy
@@ -147,6 +147,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 ### 2026-12-15
 
 - Added the administrator-only View As configuration tab and persistent sidebar toggle. Configuration saves a user-derived role without changing the current view; enabling the toggle previews that user's role, memberships, relationships, visible records, and navigation while preserving administrator identity for writes, authorization, audit attribution, and a visible escape control.
+- Extended the Ideas main-page information row with the Ideas-only classification context **Industry / Category / SubCategory** for every role. These labels do not alter Project or Directory headers and do not imply that Project classifications are Idea classifications.
 
 ### 2026-12-14
 

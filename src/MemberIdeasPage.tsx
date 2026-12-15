@@ -115,7 +115,7 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   ];
   const filterLabel = mode === "all" ? "All authorized ideas" : mode === "review" ? "Approval requests" : statusLabel(mode);
   return <>
-    <PageHead title="Ideas" bar={<nav className="structured-page-header ideas-page-menu" aria-label="Ideas page menu"><button className={mode !== "review" ? "active" : ""} onClick={() => setMode("all")}>Ideas</button>{role === "admin" && <><i>/</i><button className={mode === "review" ? "active" : ""} onClick={() => setMode("review")}>Approvals ({requests.length})</button></>}</nav>} />
+    <PageHead title="Ideas" bar={<nav className="structured-page-header ideas-page-menu" aria-label="Ideas page menu"><button className={mode !== "review" ? "active" : ""} onClick={() => setMode("all")}>Ideas</button>{role === "admin" && <><i>/</i><button className={mode === "review" ? "active" : ""} onClick={() => setMode("review")}>Approvals ({requests.length})</button></>}<i>/</i><span>Industry</span><i>/</i><span>Category</span><i>/</i><span>SubCategory</span></nav>} />
     <section className="ideas-workspace">
     <div className="ideas-actions">{role === "client" ? <span className="ideas-actions-spacer" aria-hidden="true" /> : <button className="idea-primary-action" type="button" onClick={() => void createIdea()} disabled={creating}><Plus /> {creating ? "Creating…" : "Idea"}</button>}</div>
     <div className="ideas-summary" aria-label="Idea relationship filters">
