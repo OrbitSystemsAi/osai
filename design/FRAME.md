@@ -155,6 +155,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - Converted the Ideas catalog from cards to sortable rows with a sticky body subheader. The approved columns are Idea / Project, Stage, Owner, Visibility, Partners, Team, Investment, and Updated; relationship tiles filter the authorized set before column sorting is applied.
 - Replaced the native **+ Idea** naming prompt with direct creation and navigation: the new private record starts as **Idea Title**, the Idea / Project Details title receives focus with its text selected, and authorized title editing follows the shared inline-save, Escape-cancel, hover, and one-second green save-flash contract across member and administrator roles.
 - Promoted the Idea / Project Details section tabs into the frozen page header, renamed Overview to Summary, standardized the All Ideas action button, and added the established Partners, Investors, Watching, Waitlist, and Users relationship tiles using idea-level aggregates across roles.
+- Assigned every Idea / Project Details section a durable `/member/ideas/{idea-id}/{section}` route so refresh, direct navigation, bookmarking, and browser history restore both the record and active section without weakening server authorization.
 - Established Directory as the visual reference for every authenticated page and every application role.
 - Added the universal authenticated-page composition and role-impact verification requirement.
 - Documented the authoritative placement and sticky behavior for all Directory body subheaders.

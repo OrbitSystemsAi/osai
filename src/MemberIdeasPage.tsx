@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Eye, Plus, ShieldCheck, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
 import PageHead from "./PageHead";
@@ -18,6 +19,14 @@ type TeamMember = { id: string; authUserId: string; name: string; teamRole: Vent
 type ParticipationRequest = { id: string; requesterName: string; requestedRole: VentureTeamRole; offer: string; experience: string; availability: string; ownershipExpectation: string; status: string; createdAt: string };
 type IdeaDetail = IdeaListItem & { business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
 type IdeaSortKey = "name" | "stage" | "owner" | "visibility" | "partners" | "team" | "investment" | "updated";
+type IdeaSection = "overview" | "business" | "financial" | "team" | "interest";
+
+const ideaSectionPaths: Record<IdeaSection, string> = { overview: "summary", business: "business-plan", financial: "financial-plan", team: "team-access", interest: "investment-interest" };
+const ideaSectionFromPath = (value?: string): IdeaSection => (Object.entries(ideaSectionPaths).find(([, path]) => path === value)?.[0] as IdeaSection | undefined) || "overview";
+const ideaRouteFromPath = (pathname: string) => {
+  const segments = pathname.split("/").filter(Boolean);
+  return segments[0] === "member" && segments[1] === "ideas" ? { ideaId: segments[2] || "", section: ideaSectionFromPath(segments[3]) } : { ideaId: "", section: "overview" as IdeaSection };
+};
 
 async function ideasRequest(path: string, init?: RequestInit) {
   const response = await fetch(path, { cache: "no-store", headers: { "Content-Type": "application/json", ...(init?.headers || {}) }, ...init });
@@ -33,14 +42,17 @@ const formatIdeaDate = (value: string) => {
 };
 
 export default function MemberIdeasPage({ role }: { role: "client" | "member" | "admin" }) {
+  const pathname = usePathname();
+  const route = useMemo(() => ideaRouteFromPath(pathname), [pathname]);
   const [ideas, setIdeas] = useState<IdeaListItem[]>([]);
   const [requests, setRequests] = useState<GovernanceRequest[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(route.ideaId);
   const [mode, setMode] = useState<"all" | "mine" | "partner" | "investor" | "watching" | "public" | "review">("all");
   const [sort, setSort] = useState<{ key: IdeaSortKey; direction: "asc" | "desc" }>({ key: "updated", direction: "desc" });
   const [message, setMessage] = useState("Loading ideas…");
   const [creating, setCreating] = useState(false);
   const [createdIdeaId, setCreatedIdeaId] = useState("");
+  useEffect(() => { setSelectedId(route.ideaId); }, [route.ideaId]);
   const load = useCallback(async () => {
     try {
       const data = await ideasRequest("/api/ideas");
@@ -67,14 +79,26 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     const comparison = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
     return (comparison || left.index - right.index) * (sort.direction === "asc" ? 1 : -1);
   }).map(({ idea }) => idea), [ideas, mode, sort]);
-  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} startInTitleEdit={selectedId === createdIdeaId} onBack={() => { setSelectedId(""); setCreatedIdeaId(""); void load(); }} />;
+  const openIdea = (ideaId: string, section: IdeaSection = "overview") => {
+    window.history.pushState(null, "", `/member/ideas/${ideaId}/${ideaSectionPaths[section]}`);
+    setSelectedId(ideaId);
+    window.scrollTo(0, 0);
+  };
+  const closeIdea = () => {
+    window.history.pushState(null, "", "/member/ideas");
+    setSelectedId("");
+    setCreatedIdeaId("");
+    void load();
+    window.scrollTo(0, 0);
+  };
+  if (selectedId) return <IdeaWorkspace ideaId={selectedId} role={role} initialSection={route.section} startInTitleEdit={selectedId === createdIdeaId} onSectionChange={(section) => { window.history.pushState(null, "", `/member/ideas/${selectedId}/${ideaSectionPaths[section]}`); window.scrollTo(0, 0); }} onBack={closeIdea} />;
   const summary = { mine: ideas.filter((idea) => idea.is_owner).length, partner: ideas.filter((idea) => idea.is_partner).length, investor: ideas.filter((idea) => idea.is_investor).length, watching: ideas.filter((idea) => idea.is_watching).length, public: ideas.filter((idea) => idea.visibility === "public").length };
   const createIdea = async () => {
     setCreating(true);
     try {
       const data = await ideasRequest("/api/ideas", { method: "POST", body: JSON.stringify({ title: "Idea Title" }) });
       setCreatedIdeaId(data.idea.id);
-      setSelectedId(data.idea.id);
+      openIdea(data.idea.id);
     }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not create the idea."); }
     finally { setCreating(false); }
@@ -110,8 +134,8 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
     <div className="idea-directory" role="region" aria-label={`Sortable ideas · ${filterLabel}`} tabIndex={0}>
       <table>
         <thead><tr>{columns.map(({ key, label }) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => changeSort(key)} title={`Sort by ${label}`}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? "↑" : "↓") : ""}</span></button></th>)}</tr></thead>
-        <tbody>{sortedIdeas.map((idea) => <tr key={idea.id} onClick={() => setSelectedId(idea.id)}>
-          <td><button type="button" onClick={(event) => { event.stopPropagation(); setSelectedId(idea.id); }}><strong>{idea.project_name || idea.title}</strong><span>{idea.brief || "A basic brief has not been added."}</span></button></td>
+        <tbody>{sortedIdeas.map((idea) => <tr key={idea.id} onClick={() => openIdea(idea.id)}>
+          <td><button type="button" onClick={(event) => { event.stopPropagation(); openIdea(idea.id); }}><strong>{idea.project_name || idea.title}</strong><span>{idea.brief || "A basic brief has not been added."}</span></button></td>
           <td>{statusLabel(idea.lifecycle_stage)}</td>
           <td>{idea.owner_name}</td>
           <td>{statusLabel(idea.visibility)}</td>
@@ -127,9 +151,9 @@ export default function MemberIdeasPage({ role }: { role: "client" | "member" | 
   </>;
 }
 
-function IdeaWorkspace({ ideaId, role, startInTitleEdit, onBack }: { ideaId: string; role: string; startInTitleEdit: boolean; onBack: () => void }) {
+function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSectionChange, onBack }: { ideaId: string; role: string; initialSection: IdeaSection; startInTitleEdit: boolean; onSectionChange: (section: IdeaSection) => void; onBack: () => void }) {
   const [idea, setIdea] = useState<IdeaDetail | null>(null);
-  const [tab, setTab] = useState<"overview" | "business" | "financial" | "team" | "interest">("overview");
+  const [tab, setTab] = useState<IdeaSection>(initialSection);
   const [message, setMessage] = useState("Loading idea…");
   const [saving, setSaving] = useState(false);
   const [editingTitle, setEditingTitle] = useState(startInTitleEdit);
@@ -139,6 +163,7 @@ function IdeaWorkspace({ ideaId, role, startInTitleEdit, onBack }: { ideaId: str
   const titleSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => { try { const data = await ideasRequest(`/api/ideas/${ideaId}`); setIdea(data.idea); setPersistedTitle(data.idea.title); setMessage(""); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the idea."); } }, [ideaId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setTab(initialSection); }, [initialSection]);
   useEffect(() => () => { if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current); }, []);
   const update = <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => setIdea((current) => current ? { ...current, [key]: value } : current);
   const save = async () => {
@@ -185,7 +210,7 @@ function IdeaWorkspace({ ideaId, role, startInTitleEdit, onBack }: { ideaId: str
   if (!idea) return <><PageHead title="Ideas" /><section className="idea-detail"><button className="idea-back" onClick={onBack}><ArrowLeft /> All Ideas</button><p>{message}</p></section></>;
   const tabs = [["overview", "Summary"], ["business", "Business Plan"], ["financial", "Financial Plan"], ["team", "Team & Access"], ["interest", "Investment Interest"]] as const;
   const titleControl = idea.can_edit ? editingTitle ? <input className="idea-page-title-editor" aria-label="Idea title" value={idea.title} autoFocus onFocus={(event) => event.currentTarget.select()} onChange={(event) => update("title", event.target.value)} onBlur={() => { if (cancelTitleBlur.current) { cancelTitleBlur.current = false; return; } void saveTitle(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); cancelTitleEdit(); event.currentTarget.blur(); } }} /> : <button className={`idea-page-title${titleSaved ? " is-saved" : ""}`} type="button" onClick={() => setEditingTitle(true)}>{idea.title}</button> : <span className="idea-page-title-readonly">{idea.title}</span>;
-  return <><PageHead title={titleControl} bar={<nav className="idea-detail-tabs idea-detail-page-menu" aria-label="Idea detail sections">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => setTab(value)}>{label}</button>)}</nav>} /><section className="idea-detail">
+  return <><PageHead title={titleControl} bar={<nav className="idea-detail-tabs idea-detail-page-menu" aria-label="Idea detail sections">{tabs.map(([value, label]) => <button className={tab === value ? "active" : ""} type="button" key={value} onClick={() => { setTab(value); onSectionChange(value); }}>{label}</button>)}</nav>} /><section className="idea-detail">
     <button className="idea-back project-action-button" type="button" onClick={onBack}><ArrowLeft /> All Ideas</button>
     <section className="prospect-summary-grid project-summary-grid idea-summary-grid" aria-label="Idea relationship summary">
       {[["Partners", idea.partner_count], ["Investors", idea.interest_count], ["Watching", idea.watching_count], ["Waitlist", idea.waitlist_count], ["Users", idea.user_count]].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
