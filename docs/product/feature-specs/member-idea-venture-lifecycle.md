@@ -57,7 +57,7 @@ The same five relationship filters apply to administrators and members: **Mine**
 | Mine | The authenticated profile is the idea owner. |
 | Partner | The authenticated profile is an approved Team participant other than the owner. |
 | Investor | The authenticated profile has an active non-binding indication of interest. |
-| Watching | The authenticated profile explicitly selected Watch. |
+| Watching | The authenticated profile explicitly selected Watch while eligible as a non-owner, non-partner member. |
 | Public | Public visibility was approved. |
 
 The filters may overlap. The default **All Ideas** view shows every idea the current role is authorized to access. Clients do not receive the member idea workspace. Unauthenticated visitors do not receive the authenticated workspace or its relationship data.
@@ -108,4 +108,5 @@ Every number must be described as an assumption, estimate, target, scenario, or 
 - Non-binding interest cannot be recorded unless public visibility and investment readiness are approved.
 - Mine, Partner, Investor, Watching, and Public use the same relationship definitions for members and administrators, and each summary tile filters the authorized idea list.
 - Watching persists per application profile and never grants access to an otherwise unauthorized idea.
+- **Watch** appears only for an authenticated member who is neither the owner nor an approved Team partner, and never for an administrator. The idea must have administrator-approved public visibility and must be open either to partner participation or through administrator-approved investment readiness. The watch API enforces the same rule independently of the interface.
 - Every governed request, decision, participation approval, and interest expression creates an audit event.
