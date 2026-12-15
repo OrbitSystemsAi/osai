@@ -155,6 +155,7 @@ Action controls use the Directory `+ Contact` geometry as the source of truth: `
 - Standardized Idea Detail editing across Summary, Business Plan, and Financial Plan: ordinary fields now save on Enter or focus loss with Escape cancellation, gray hover, and a one-second green success flash; the page-level Save button was removed. Explicit lifecycle, participation, and investment-interest actions remain intentional transactions.
 - Added the sticky Idea Detail identity subheader for governed Visibility plus editable Participation, Industry, Category, and SubCategory. Added durable idea image and classification fields, placed the image beside Basic Brief, and placed Problem beside Solution in the next row across every authorized role.
 - Converted Idea Detail Visibility into a role-aware Private/Public dropdown. Administrators apply changes directly, member owners create approval requests in either direction, and non-editing roles see the same control disabled.
+- Anchored the Idea Detail Basic Brief, Problem, and Solution content to the top-left in both display and edit states.
 
 ### 2026-12-14
 
