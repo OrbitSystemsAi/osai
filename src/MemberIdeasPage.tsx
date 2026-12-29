@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, Eye, Image as ImageIcon, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Eye, Image as ImageIcon, Plus, ShieldCheck, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
+import { ideaClassificationOptions, type IdeaClassificationCatalog } from "./lib/idea-classifications";
 import { teamRoleLabels, type VentureTeamRole } from "./lib/venture-team";
 import PageHead from "./PageHead";
 
@@ -175,11 +176,19 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
   const [persistedTitle, setPersistedTitle] = useState("Idea Title");
   const [titleSaved, setTitleSaved] = useState(false);
   const [savedField, setSavedField] = useState("");
+  const [classificationCatalog, setClassificationCatalog] = useState<IdeaClassificationCatalog>({ industries: [], classifications: [] });
   const cancelTitleBlur = useRef(false);
   const titleSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fieldSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => { try { const data = await ideasRequest(`/api/ideas/${ideaId}`); setIdea(data.idea); setPersistedTitle(data.idea.title); setMessage(""); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the idea."); } }, [ideaId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void ideasRequest("/api/ideas/classifications").then((data: IdeaClassificationCatalog) => {
+      if (active) setClassificationCatalog(data);
+    }).catch(() => { /* Free-text editing remains available if suggestions cannot load. */ });
+    return () => { active = false; };
+  }, []);
   useEffect(() => { setTab(initialSection); }, [initialSection]);
   useEffect(() => () => { if (titleSaveTimer.current) clearTimeout(titleSaveTimer.current); if (fieldSaveTimer.current) clearTimeout(fieldSaveTimer.current); }, []);
   const update = <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K]) => setIdea((current) => current ? { ...current, [key]: value } : current);
@@ -260,9 +269,9 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
     <section className="idea-identity-subheader" aria-label="Idea classification and access">
       <label><span>Visibility</span><select aria-label="Visibility" disabled={!idea.can_edit || saving || idea.visibility.endsWith("_requested")} value={idea.visibility === "public" || idea.visibility === "public_requested" ? "public" : "private"} onChange={(event) => void changeVisibility(event.target.value as "private" | "public")}><option value="private">{idea.visibility === "private_requested" ? "Private — approval pending" : "Private"}</option><option value="public">{idea.visibility === "public_requested" ? "Public — approval pending" : "Public"}</option></select></label>
       <label><span>Participation</span><select disabled={!idea.can_edit || saving} className={savedField === "participation" ? "is-saved" : ""} value={idea.partnership_status} onChange={(event) => void saveField("partnership_status", event.target.value as IdeaDetail["partnership_status"], "participation")}><option value="closed">Private Team</option><option value="open">Open</option></select></label>
-      <InlineIdeaField label="Industry" value={idea.industry} placeholder="Industry" editable={idea.can_edit} saved={savedField === "industry"} onSave={(value) => saveField("industry", value, "industry")} />
-      <InlineIdeaField label="Category" value={idea.category} placeholder="Category" editable={idea.can_edit} saved={savedField === "category"} onSave={(value) => saveField("category", value, "category")} />
-      <InlineIdeaField label="SubCategory" value={idea.sub_category} placeholder="SubCategory" editable={idea.can_edit} saved={savedField === "subcategory"} onSave={(value) => saveField("sub_category", value, "subcategory")} />
+      <IdeaClassificationField label="Industry" value={idea.industry} options={ideaClassificationOptions(classificationCatalog, "industry", "")} editable={idea.can_edit} saved={savedField === "industry"} onSave={(value) => saveField("industry", value, "industry")} />
+      <IdeaClassificationField label="Category" value={idea.category} options={ideaClassificationOptions(classificationCatalog, "category", idea.industry)} editable={idea.can_edit} saved={savedField === "category"} onSave={(value) => saveField("category", value, "category")} />
+      <IdeaClassificationField label="SubCategory" value={idea.sub_category} options={ideaClassificationOptions(classificationCatalog, "subcategory", idea.category)} editable={idea.can_edit} saved={savedField === "subcategory"} onSave={(value) => saveField("sub_category", value, "subcategory")} />
     </section>
     {message && <p className="ideas-message" role="status">{message}</p>}
     {tab === "overview" && <Overview idea={idea} savedField={savedField} saveField={saveField} savePlan={savePlan} saveImage={saveImage} requestChange={requestChange} />}
@@ -271,6 +280,26 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
     {tab === "team" && <TeamAccess idea={idea} role={role} reload={load} />}
     {tab === "interest" && <Interest idea={idea} role={role} reload={load} />}
   </section></>;
+}
+
+function IdeaClassificationField({ label, value, options, editable, saved, onSave }: { label: string; value: string; options: string[]; editable: boolean; saved: boolean; onSave: (value: string) => Promise<void> }) {
+  const [draft, setDraft] = useState(value);
+  const input = useRef<HTMLInputElement>(null);
+  const cancelBlur = useRef(false);
+  const listId = `idea-label-${label.toLowerCase()}`;
+  useEffect(() => { setDraft(value); }, [value]);
+  const commit = () => { const next = draft.trim(); if (next !== value) void onSave(next); };
+  return <div className={`idea-classification-field${saved ? " is-saved" : ""}`}>
+    <label htmlFor={listId}><span>{label}</span></label>
+    {editable ? <div className="idea-classification-control">
+      <input id={listId} ref={input} list={`${listId}-options`} value={draft} placeholder={label} autoComplete="off" onChange={(event) => setDraft(event.target.value)} onBlur={(event) => { if (cancelBlur.current) { cancelBlur.current = false; return; } if (event.relatedTarget?.getAttribute("data-label-picker") !== label) commit(); }} onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+        if (event.key === "Escape") { event.preventDefault(); cancelBlur.current = true; setDraft(value); event.currentTarget.blur(); }
+      }} />
+      <datalist id={`${listId}-options`}>{options.map((option) => <option key={option} value={option} />)}</datalist>
+      <button type="button" data-label-picker={label} aria-label={`Show ${label} labels`} onClick={() => { input.current?.focus(); try { input.current?.showPicker(); } catch { /* Typing still shows native suggestions. */ } }}><ChevronDown aria-hidden="true" /></button>
+    </div> : <span className="idea-classification-readonly">{value || label}</span>}
+  </div>;
 }
 
 function InlineIdeaField({ label, value, placeholder, editable, multiline = false, saved, onSave }: { label: string; value: string; placeholder: string; editable: boolean; multiline?: boolean; saved: boolean; onSave: (value: string) => Promise<void> }) {
