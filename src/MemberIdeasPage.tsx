@@ -18,7 +18,7 @@ type IdeaListItem = {
 type GovernanceRequest = { id: string; idea_id: string; idea_title?: string; request_type: IdeaRequestType; status: string; requester_name?: string; request_note: string; created_at: string };
 type TeamMember = { id: string; authUserId: string; name: string; teamRole: VentureTeamRole; decisionAuthority: string; participationScope: string; proposedIpTreatment: string };
 type ParticipationRequest = { id: string; requesterName: string; requestedRole: VentureTeamRole; offer: string; experience: string; availability: string; ownershipExpectation: string; status: string; createdAt: string };
-type IdeaDetail = IdeaListItem & { image_url: string; industry: string; category: string; sub_category: string; business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
+type IdeaDetail = IdeaListItem & { image_url: string; industry: string; category: string; sub_category: string; industries: string[]; categories: string[]; sub_categories: string[]; business_plan: Record<string, string>; financial_plan: Record<string, string>; team: TeamMember[]; governance_requests: GovernanceRequest[]; participation_requests: ParticipationRequest[]; interest_count: number; partner_count: number; watching_count: number; waitlist_count: number; user_count: number };
 type IdeaSortKey = "name" | "stage" | "owner" | "visibility" | "partners" | "team" | "investment" | "updated";
 type IdeaSection = "overview" | "business" | "financial" | "team" | "interest";
 
@@ -47,9 +47,9 @@ const ideaUpdatePayload = (idea: IdeaDetail) => ({
   brief: idea.brief,
   description: idea.description,
   imageUrl: idea.image_url,
-  industry: idea.industry,
-  category: idea.category,
-  subCategory: idea.sub_category,
+  industries: idea.industries,
+  categories: idea.categories,
+  subCategories: idea.sub_categories,
   partnershipStatus: idea.partnership_status,
   investmentPath: idea.investment_path,
   acceptsNonbindingInterest: idea.accepts_nonbinding_interest,
@@ -269,9 +269,9 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
     <section className="idea-identity-subheader" aria-label="Idea classification and access">
       <label><span>Visibility</span><select aria-label="Visibility" disabled={!idea.can_edit || saving || idea.visibility.endsWith("_requested")} value={idea.visibility === "public" || idea.visibility === "public_requested" ? "public" : "private"} onChange={(event) => void changeVisibility(event.target.value as "private" | "public")}><option value="private">{idea.visibility === "private_requested" ? "Private — approval pending" : "Private"}</option><option value="public">{idea.visibility === "public_requested" ? "Public — approval pending" : "Public"}</option></select></label>
       <label><span>Participation</span><select disabled={!idea.can_edit || saving} className={savedField === "participation" ? "is-saved" : ""} value={idea.partnership_status} onChange={(event) => void saveField("partnership_status", event.target.value as IdeaDetail["partnership_status"], "participation")}><option value="closed">Private Team</option><option value="open">Open</option></select></label>
-      <IdeaClassificationField label="Industry" value={idea.industry} options={ideaClassificationOptions(classificationCatalog, "industry", "")} editable={idea.can_edit} saved={savedField === "industry"} onSave={(value) => saveField("industry", value, "industry")} />
-      <IdeaClassificationField label="Category" value={idea.category} options={ideaClassificationOptions(classificationCatalog, "category", idea.industry)} editable={idea.can_edit} saved={savedField === "category"} onSave={(value) => saveField("category", value, "category")} />
-      <IdeaClassificationField label="SubCategory" value={idea.sub_category} options={ideaClassificationOptions(classificationCatalog, "subcategory", idea.category)} editable={idea.can_edit} saved={savedField === "subcategory"} onSave={(value) => saveField("sub_category", value, "subcategory")} />
+      <IdeaClassificationField label="Industry" values={idea.industries} options={ideaClassificationOptions(classificationCatalog, "industry", [])} editable={idea.can_edit} busy={saving} saved={savedField === "industry"} onSave={(values) => saveField("industries", values, "industry")} />
+      <IdeaClassificationField label="Category" values={idea.categories} options={ideaClassificationOptions(classificationCatalog, "category", idea.industries)} editable={idea.can_edit} busy={saving} saved={savedField === "category"} onSave={(values) => saveField("categories", values, "category")} />
+      <IdeaClassificationField label="SubCategory" values={idea.sub_categories} options={ideaClassificationOptions(classificationCatalog, "subcategory", idea.categories)} editable={idea.can_edit} busy={saving} saved={savedField === "subcategory"} onSave={(values) => saveField("sub_categories", values, "subcategory")} />
     </section>
     {message && <p className="ideas-message" role="status">{message}</p>}
     {tab === "overview" && <Overview idea={idea} savedField={savedField} saveField={saveField} savePlan={savePlan} saveImage={saveImage} requestChange={requestChange} />}
@@ -282,21 +282,33 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
   </section></>;
 }
 
-function IdeaClassificationField({ label, value, options, editable, saved, onSave }: { label: string; value: string; options: string[]; editable: boolean; saved: boolean; onSave: (value: string) => Promise<void> }) {
-  const [draft, setDraft] = useState(value);
+function IdeaClassificationField({ label, values, options, editable, busy, saved, onSave }: { label: string; values: string[]; options: string[]; editable: boolean; busy: boolean; saved: boolean; onSave: (values: string[]) => Promise<void> }) {
+  const [draft, setDraft] = useState("");
+  const draftRef = useRef("");
   const cancelBlur = useRef(false);
   const listId = `idea-label-${label.toLowerCase()}`;
-  useEffect(() => { setDraft(value); }, [value]);
-  const commit = () => { const next = draft.trim(); if (next !== value) void onSave(next); };
+  const add = (text: string) => {
+    const next = text.trim();
+    draftRef.current = "";
+    setDraft("");
+    if (next && values.length < 20 && !values.some((value) => value.toLocaleLowerCase() === next.toLocaleLowerCase())) void onSave([...values, next]);
+  };
+  const availableOptions = options.filter((option) => !values.some((value) => value.toLocaleLowerCase() === option.toLocaleLowerCase()));
   return <div className={`idea-classification-field${saved ? " is-saved" : ""}`}>
     <label htmlFor={listId}><span>{label}</span></label>
-    {editable ? <div className="idea-classification-control">
-      <input id={listId} list={`${listId}-options`} value={draft} placeholder={label} autoComplete="off" onChange={(event) => setDraft(event.target.value)} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } commit(); }} onKeyDown={(event) => {
-        if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-        if (event.key === "Escape") { event.preventDefault(); cancelBlur.current = true; setDraft(value); event.currentTarget.blur(); }
-      }} />
-      <datalist id={`${listId}-options`}>{options.map((option) => <option key={option} value={option} />)}</datalist>
-    </div> : <span className="idea-classification-readonly">{value || label}</span>}
+    <div className="idea-classification-control">
+      {values.map((value) => <span className="idea-classification-chip" key={value}>{value}{editable && <button type="button" disabled={busy} aria-label={`Remove ${value} from ${label}`} onClick={() => void onSave(values.filter((item) => item !== value))}><X aria-hidden="true" /></button>}</span>)}
+      {editable && values.length < 20 && <input id={listId} list={`${listId}-options`} value={draft} placeholder={values.length ? `Add ${label.toLowerCase()}` : label} autoComplete="off" maxLength={80} disabled={busy} aria-label={`Add ${label}`} onChange={(event) => {
+        const next = event.target.value;
+        const match = availableOptions.find((option) => option.toLocaleLowerCase() === next.trim().toLocaleLowerCase());
+        if (match) add(match); else { draftRef.current = next; setDraft(next); }
+      }} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } add(draftRef.current); }} onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); add(draftRef.current); }
+        if (event.key === "Escape") { event.preventDefault(); cancelBlur.current = true; draftRef.current = ""; setDraft(""); event.currentTarget.blur(); }
+      }} />}
+      {editable && <datalist id={`${listId}-options`}>{availableOptions.map((option) => <option key={option} value={option} />)}</datalist>}
+      {!editable && !values.length && <span className="idea-classification-readonly">{label}</span>}
+    </div>
   </div>;
 }
 
@@ -320,7 +332,7 @@ function InlineIdeaField({ label, value, placeholder, editable, multiline = fals
 function Overview({ idea, savedField, saveField, savePlan, saveImage, requestChange }: { idea: IdeaDetail; savedField: string; saveField: <K extends keyof IdeaDetail>(key: K, value: IdeaDetail[K], field: string) => Promise<void>; savePlan: (key: "business_plan" | "financial_plan", value: Record<string, string>, field: string) => Promise<void>; saveImage: (file?: File) => void; requestChange: (type: IdeaRequestType) => Promise<void> }) {
   const saveBusinessField = (key: string, value: string, field: string) => savePlan("business_plan", { ...idea.business_plan, [key]: value }, field);
   return <div className="idea-overview">
-    <div className="idea-summary-primary-row"><div className={`idea-image-tile${savedField === "image" ? " is-saved" : ""}`}>{idea.image_url ? <img src={idea.image_url} alt="" /> : <ImageIcon aria-hidden="true" />}{idea.can_edit && <label><ImageIcon aria-hidden="true" /> {idea.image_url ? "Change Image" : "Add Image"}<input type="file" accept="image/*" onChange={(event) => { saveImage(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>}</div><InlineIdeaField label="Basic Brief" value={idea.brief} placeholder="Add a short basic brief." editable={idea.can_edit} multiline saved={savedField === "brief"} onSave={(value) => saveField("brief", value, "brief")} /></div>
+    <div className="idea-summary-primary-row"><div className="idea-image-field"><div className={`idea-image-tile${savedField === "image" ? " is-saved" : ""}`}><img src={idea.image_url || "/idea-default.svg"} alt={idea.image_url ? "Idea image" : "OSai default idea image"} /></div>{idea.can_edit && <label className="idea-image-upload"><ImageIcon aria-hidden="true" /> {idea.image_url ? "Change Image" : "Add Image"}<input type="file" accept="image/*" onChange={(event) => { saveImage(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>}</div><InlineIdeaField label="Basic Brief" value={idea.brief} placeholder="Add a short basic brief." editable={idea.can_edit} multiline saved={savedField === "brief"} onSave={(value) => saveField("brief", value, "brief")} /></div>
     <div className="idea-problem-solution-row"><InlineIdeaField label="Problem" value={idea.business_plan.problem || ""} placeholder="Describe the problem." editable={idea.can_edit} multiline saved={savedField === "problem"} onSave={(value) => saveBusinessField("problem", value, "problem")} /><InlineIdeaField label="Solution" value={idea.business_plan.solution || ""} placeholder="Describe the solution." editable={idea.can_edit} multiline saved={savedField === "solution"} onSave={(value) => saveBusinessField("solution", value, "solution")} /></div>
     <InlineIdeaField label="Working Description" value={idea.description} placeholder="Add the working description." editable={idea.can_edit} multiline saved={savedField === "description"} onSave={(value) => saveField("description", value, "description")} />
     {idea.can_edit && <><section className="idea-governance"><h2>Governed lifecycle changes</h2><p>For members, these changes remain pending until an administrator approves them.</p><div>

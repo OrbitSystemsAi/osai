@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { apiError, requireProfile } from '../../../../src/server/authorization'
 import { db } from '../../../../src/server/database'
+import { normalizeIdeaLabels } from '../../../../src/lib/idea-classifications'
 
 export const runtime = 'nodejs'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -105,9 +106,13 @@ export async function PATCH(request: Request, context: RouteContext<'/api/ideas/
     const brief = String(body.brief ?? current.brief).trim().slice(0, 600)
     const description = String(body.description ?? current.description).trim().slice(0, 12000)
     const imageUrl = String(body.imageUrl ?? current.image_url).trim()
-    const industry = String(body.industry ?? current.industry).trim().slice(0, 80)
-    const category = String(body.category ?? current.category).trim().slice(0, 80)
-    const subCategory = String(body.subCategory ?? current.sub_category).trim().slice(0, 80)
+    const industries = normalizeIdeaLabels(body.industries !== undefined ? body.industries : body.industry !== undefined ? (String(body.industry).trim() ? [body.industry] : []) : current.industries)
+    const categories = normalizeIdeaLabels(body.categories !== undefined ? body.categories : body.category !== undefined ? (String(body.category).trim() ? [body.category] : []) : current.categories)
+    const subCategories = normalizeIdeaLabels(body.subCategories !== undefined ? body.subCategories : body.subCategory !== undefined ? (String(body.subCategory).trim() ? [body.subCategory] : []) : current.sub_categories)
+    if (!industries || !categories || !subCategories) return NextResponse.json({ error: 'INVALID_CLASSIFICATION_LABELS' }, { status: 400 })
+    const industry = industries[0] || ''
+    const category = categories[0] || ''
+    const subCategory = subCategories[0] || ''
     const partnershipStatus = partnershipValues.includes(String(body.partnershipStatus)) ? String(body.partnershipStatus) : String(current.partnership_status)
     const investmentPath = investmentPathValues.includes(String(body.investmentPath)) ? String(body.investmentPath) : String(current.investment_path)
     const acceptsInterest = typeof body.acceptsNonbindingInterest === 'boolean' ? body.acceptsNonbindingInterest : Boolean(current.accepts_nonbinding_interest)
@@ -117,6 +122,8 @@ export async function PATCH(request: Request, context: RouteContext<'/api/ideas/
     const rows = await sql`
       UPDATE member_ideas SET title = ${title}, brief = ${brief}, description = ${description},
         image_url = ${imageUrl}, industry = ${industry}, category = ${category}, sub_category = ${subCategory},
+        industries = ${JSON.stringify(industries)}::jsonb, categories = ${JSON.stringify(categories)}::jsonb,
+        sub_categories = ${JSON.stringify(subCategories)}::jsonb,
         partnership_status = ${partnershipStatus}, investment_path = ${investmentPath},
         accepts_nonbinding_interest = ${acceptsInterest}, business_plan = ${JSON.stringify(businessPlan)}::jsonb,
         financial_plan = ${JSON.stringify(financialPlan)}::jsonb, updated_by = ${actor.authUserId}, updated_at = now()

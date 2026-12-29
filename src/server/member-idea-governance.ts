@@ -21,7 +21,7 @@ export async function approveMemberIdeaChange(
   }
   if (requestType !== 'project_conversion') return
 
-  const ideas = await sql`SELECT id, title, brief, description, owner_auth_user_id, project_id FROM member_ideas WHERE id = ${ideaId}::uuid`
+  const ideas = await sql`SELECT id, title, brief, description, industry, category, sub_category, owner_auth_user_id, project_id FROM member_ideas WHERE id = ${ideaId}::uuid`
   const idea = ideas[0]
   if (!idea) throw new Error('IDEA_NOT_FOUND')
 
@@ -32,8 +32,8 @@ export async function approveMemberIdeaChange(
 
   const slug = memberIdeaProjectSlug(String(idea.title), ideaId)
   const projects = await sql`
-    INSERT INTO projects (name, slug, description, status, access_level, created_by, updated_by)
-    VALUES (${String(idea.title)}, ${slug}, ${String(idea.description || idea.brief || '')}, 'draft', 'internal', ${actorId}, ${actorId})
+    INSERT INTO projects (name, slug, description, industry, category, sub_category, status, access_level, created_by, updated_by)
+    VALUES (${String(idea.title)}, ${slug}, ${String(idea.description || idea.brief || '')}, ${String(idea.industry || '')}, ${String(idea.category || '')}, ${String(idea.sub_category || '')}, 'draft', 'internal', ${actorId}, ${actorId})
     ON CONFLICT (slug) DO UPDATE SET updated_by = EXCLUDED.updated_by, updated_at = now()
     RETURNING id
   `
