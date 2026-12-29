@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, ChevronDown, Eye, Image as ImageIcon, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, Image as ImageIcon, Plus, ShieldCheck, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { businessPlanSections, financialPlanSections, ideaRequestLabel, type IdeaRequestType } from "./lib/member-ideas";
 import { ideaClassificationOptions, type IdeaClassificationCatalog } from "./lib/idea-classifications";
@@ -284,7 +284,6 @@ function IdeaWorkspace({ ideaId, role, initialSection, startInTitleEdit, onSecti
 
 function IdeaClassificationField({ label, value, options, editable, saved, onSave }: { label: string; value: string; options: string[]; editable: boolean; saved: boolean; onSave: (value: string) => Promise<void> }) {
   const [draft, setDraft] = useState(value);
-  const input = useRef<HTMLInputElement>(null);
   const cancelBlur = useRef(false);
   const listId = `idea-label-${label.toLowerCase()}`;
   useEffect(() => { setDraft(value); }, [value]);
@@ -292,12 +291,11 @@ function IdeaClassificationField({ label, value, options, editable, saved, onSav
   return <div className={`idea-classification-field${saved ? " is-saved" : ""}`}>
     <label htmlFor={listId}><span>{label}</span></label>
     {editable ? <div className="idea-classification-control">
-      <input id={listId} ref={input} list={`${listId}-options`} value={draft} placeholder={label} autoComplete="off" onChange={(event) => setDraft(event.target.value)} onBlur={(event) => { if (cancelBlur.current) { cancelBlur.current = false; return; } if (event.relatedTarget?.getAttribute("data-label-picker") !== label) commit(); }} onKeyDown={(event) => {
+      <input id={listId} list={`${listId}-options`} value={draft} placeholder={label} autoComplete="off" onChange={(event) => setDraft(event.target.value)} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } commit(); }} onKeyDown={(event) => {
         if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
         if (event.key === "Escape") { event.preventDefault(); cancelBlur.current = true; setDraft(value); event.currentTarget.blur(); }
       }} />
       <datalist id={`${listId}-options`}>{options.map((option) => <option key={option} value={option} />)}</datalist>
-      <button type="button" data-label-picker={label} aria-label={`Show ${label} labels`} onClick={() => { input.current?.focus(); try { input.current?.showPicker(); } catch { /* Typing still shows native suggestions. */ } }}><ChevronDown aria-hidden="true" /></button>
     </div> : <span className="idea-classification-readonly">{value || label}</span>}
   </div>;
 }
